@@ -162,7 +162,7 @@ export function CubeLobbyClient({
     );
   } else if (data.status === "QUESTION_OPEN") {
     content = (
-      <div className="flex min-h-screen flex-col items-center justify-center py-8">
+      <div className="flex min-h-screen flex-col items-center pt-12">
         {actionError && (
           <p className="mb-4 w-full text-center text-sm text-red-600">{actionError}</p>
         )}

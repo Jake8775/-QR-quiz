@@ -113,23 +113,27 @@ export function DevilsPlanProgressDashboard({
       </div>
 
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-zinc-500">
+        <p className="text-base text-zinc-500">
           정답 {totalAnswerCount}개 중 {totalAnswerCount - remainingAnswerCount}개 발견
         </p>
 
-        <DevilsPlanLiveLeaderboard standings={standings} />
+        <div>
+          <p className="mb-2 text-base font-medium text-zinc-500">실시간 순위 (상위 4명)</p>
+          <DevilsPlanLiveLeaderboard standings={standings} large />
+        </div>
 
         <div>
-          <p className="mb-2 text-sm font-medium text-zinc-500">맞힌 정답</p>
+          <p className="mb-2 text-base font-medium text-zinc-500">맞힌 정답</p>
           <DevilsPlanRevealedAnswersList
             targetNumber={targetNumber}
             revealedCombos={revealedCombos}
+            large
           />
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
-          <DevilsPlanHistoryTable rows={attemptHistory} />
+          <p className="mb-2 text-base font-medium text-zinc-500">시도 기록</p>
+          <DevilsPlanHistoryTable rows={attemptHistory} large />
         </div>
       </div>
     </div>
