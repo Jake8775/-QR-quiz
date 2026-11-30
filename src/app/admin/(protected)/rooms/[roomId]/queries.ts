@@ -7,7 +7,7 @@ export async function getRoomForPresenter(roomId: string) {
 
   const { data: room } = await supabase
     .from("rooms")
-    .select("id, public_join_code, active_run_id, quizzes(title, mode)")
+    .select("id, public_join_code, active_run_id, quizzes(title, mode, math_subgame)")
     .eq("id", roomId)
     .maybeSingle();
   if (!room) return null;
@@ -20,5 +20,6 @@ export async function getRoomForPresenter(roomId: string) {
     activeRunId: room.active_run_id,
     quizTitle: quiz?.title ?? "",
     mode: quiz?.mode ?? "NORMAL",
+    mathSubgame: quiz?.math_subgame ?? null,
   };
 }

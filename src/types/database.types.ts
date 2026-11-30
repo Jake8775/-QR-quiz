@@ -6,12 +6,19 @@ export type QuizRunStatus =
   | "FINISHED";
 
 export type QuizMode = "NORMAL" | "GROUP" | "TEAM" | "SOLO" | "MATH_GAME";
+export type MathSubgame = "BASEBALL" | "DEVILS_PLAN";
 export type GroupStatus = "DRAFTING" | "SUBMITTED" | "CONFIRMED";
 export type BaseballRoundStatus =
   | "WAITING_TURN"
   | "TURN_ACTIVE"
   | "ROUND_FINISHED"
   | "GAME_FINISHED";
+export type DevilsPlanRoundStatus =
+  | "OPEN"
+  | "CLAIMED"
+  | "ROUND_FINISHED"
+  | "GAME_FINISHED";
+export type DevilsPlanAttemptResult = "CORRECT" | "WRONG" | "TIMEOUT";
 
 export interface Database {
   public: {
@@ -22,6 +29,7 @@ export interface Database {
           owner_id: string;
           title: string;
           mode: QuizMode;
+          math_subgame: MathSubgame | null;
           created_at: string;
           updated_at: string;
         };
@@ -30,6 +38,7 @@ export interface Database {
           owner_id: string;
           title: string;
           mode?: QuizMode;
+          math_subgame?: MathSubgame | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -38,6 +47,7 @@ export interface Database {
           owner_id?: string;
           title?: string;
           mode?: QuizMode;
+          math_subgame?: MathSubgame | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -728,6 +738,185 @@ export interface Database {
           round_index?: number;
           winner_participant_id?: string | null;
           finished_at?: string;
+        };
+      };
+      devils_plan_settings: {
+        Row: {
+          run_id: string;
+          round_count: number;
+          time_limit_seconds: number;
+          correct_points: number;
+          wrong_points: number;
+          created_at: string;
+        };
+        Insert: {
+          run_id: string;
+          round_count: number;
+          time_limit_seconds?: number;
+          correct_points: number;
+          wrong_points: number;
+          created_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          round_count?: number;
+          time_limit_seconds?: number;
+          correct_points?: number;
+          wrong_points?: number;
+          created_at?: string;
+        };
+      };
+      devils_plan_rounds: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          terms: { operator: "+" | "-" | "*" | "/"; number: number }[];
+          target_number: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          terms: { operator: "+" | "-" | "*" | "/"; number: number }[];
+          target_number: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          terms?: { operator: "+" | "-" | "*" | "/"; number: number }[];
+          target_number?: number;
+          created_at?: string;
+        };
+      };
+      // Server-only, same isolation rationale as baseball_round_answers above.
+      devils_plan_round_answers: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          display_expression: string;
+          cell_index_options: number[][];
+          consumed_at: string | null;
+          consumed_by_participant_id: string | null;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          display_expression: string;
+          cell_index_options: number[][];
+          consumed_at?: string | null;
+          consumed_by_participant_id?: string | null;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          display_expression?: string;
+          cell_index_options?: number[][];
+          consumed_at?: string | null;
+          consumed_by_participant_id?: string | null;
+        };
+      };
+      devils_plan_game_state: {
+        Row: {
+          run_id: string;
+          current_round_index: number;
+          round_status: DevilsPlanRoundStatus;
+          holder_participant_id: string | null;
+          claimed_at: string | null;
+          claim_expires_at: string | null;
+          status_version: number;
+          updated_at: string;
+        };
+        Insert: {
+          run_id: string;
+          current_round_index?: number;
+          round_status?: DevilsPlanRoundStatus;
+          holder_participant_id?: string | null;
+          claimed_at?: string | null;
+          claim_expires_at?: string | null;
+          status_version?: number;
+          updated_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          current_round_index?: number;
+          round_status?: DevilsPlanRoundStatus;
+          holder_participant_id?: string | null;
+          claimed_at?: string | null;
+          claim_expires_at?: string | null;
+          status_version?: number;
+          updated_at?: string;
+        };
+      };
+      // Server-only, same isolation rationale as group_question_locks above.
+      devils_plan_attempt_locks: {
+        Row: {
+          id: string;
+          run_id: string;
+          holder_participant_id: string;
+          round_index: number;
+          acquired_at: string;
+          expires_at: string;
+          lock_version: number;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          holder_participant_id: string;
+          round_index: number;
+          acquired_at?: string;
+          expires_at: string;
+          lock_version?: number;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          holder_participant_id?: string;
+          round_index?: number;
+          acquired_at?: string;
+          expires_at?: string;
+          lock_version?: number;
+        };
+      };
+      devils_plan_attempts: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          cell_indices: number[];
+          display_expression: string;
+          result: DevilsPlanAttemptResult;
+          points_delta: number;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          cell_indices: number[];
+          display_expression: string;
+          result: DevilsPlanAttemptResult;
+          points_delta: number;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          participant_id?: string;
+          cell_indices?: number[];
+          display_expression?: string;
+          result?: DevilsPlanAttemptResult;
+          points_delta?: number;
+          submitted_at?: string;
         };
       };
     };

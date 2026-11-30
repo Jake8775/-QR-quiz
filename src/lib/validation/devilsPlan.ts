@@ -1,0 +1,72 @@
+import { z } from "zod";
+
+const operatorSchema = z.enum(["+", "-", "*", "/"]);
+
+const termSchema = z.object({
+  operator: operatorSchema,
+  number: z.number().int().min(1).max(15),
+});
+
+const answerComboSchema = z.object({
+  displayExpression: z.string().min(1),
+  cellIndexOptions: z
+    .array(z.array(z.number().int().min(0).max(8)).length(3))
+    .min(1),
+});
+
+// One confirmed round, as produced by generateValidRound() and held in
+// client state through the setup wizard until the final "방 생성" commit.
+export const devilsPlanRoundDraftSchema = z.object({
+  terms: z.array(termSchema).length(9),
+  targetNumber: z.number().int(),
+  answerCombinations: z.array(answerComboSchema).min(1),
+});
+
+export type DevilsPlanRoundDraft = z.infer<typeof devilsPlanRoundDraftSchema>;
+
+// Room setup: round_count rounds must all be confirmed before this is
+// submitted (enforced client-side by the wizard, re-checked here by
+// requiring rounds.length === roundCount).
+export const devilsPlanSetupSchema = z
+  .object({
+    topic: z.string().trim().min(1, "주제를 입력해주세요").max(200),
+    roundCount: z
+      .number()
+      .int()
+      .min(1, "라운드는 1개 이상이어야 합니다")
+      .max(10, "라운드는 10개 이하여야 합니다"),
+    timeLimitSeconds: z
+      .number()
+      .int()
+      .min(5, "5초 이상이어야 합니다")
+      .max(60, "60초 이하여야 합니다"),
+    correctPoints: z
+      .number()
+      .int()
+      .min(1, "1점 이상이어야 합니다")
+      .max(10000, "10000점 이하여야 합니다"),
+    wrongPoints: z
+      .number()
+      .int()
+      .min(1, "1점 이상이어야 합니다")
+      .max(10000, "10000점 이하여야 합니다"),
+    rounds: z.array(devilsPlanRoundDraftSchema).min(1),
+  })
+  .refine((v) => v.rounds.length === v.roundCount, {
+    message: "모든 라운드를 확정해야 방을 생성할 수 있습니다",
+    path: ["rounds"],
+  });
+
+export type DevilsPlanSetupInput = z.infer<typeof devilsPlanSetupSchema>;
+
+// Participant submission: 3 distinct cell indices in 0..8, order
+// preserved (the first cell's own operator is discarded, so order
+// changes which expression is built).
+export const cellSelectionSchema = z
+  .object({
+    cellIndices: z.array(z.number().int().min(0).max(8)).length(3),
+  })
+  .refine((v) => new Set(v.cellIndices).size === 3, {
+    message: "서로 다른 3개의 칸을 선택해주세요",
+    path: ["cellIndices"],
+  });

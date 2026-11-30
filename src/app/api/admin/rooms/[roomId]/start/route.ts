@@ -8,6 +8,7 @@ import {
   snapshotGroupMembership,
 } from "@/lib/groupMode/startRun";
 import { startBaseballRun } from "@/lib/baseballGame/startRun";
+import { startDevilsPlanRun } from "@/lib/devilsPlan/startRun";
 
 export async function POST(
   _request: Request,
@@ -24,7 +25,7 @@ export async function POST(
   // rooms, so a non-owner's request simply yields no rows.
   const { data: room } = await supabase
     .from("rooms")
-    .select("id, active_run_id, quizzes(mode)")
+    .select("id, active_run_id, quizzes(mode, math_subgame)")
     .eq("id", roomId)
     .maybeSingle();
   if (!room || !room.active_run_id) {
@@ -56,6 +57,13 @@ export async function POST(
   }
   if (quiz?.mode === "SOLO") {
     const result = await startSoloModeRun(supabase, run.id);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ ok: true });
+  }
+  if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "DEVILS_PLAN") {
+    const result = await startDevilsPlanRun(supabase, run.id);
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

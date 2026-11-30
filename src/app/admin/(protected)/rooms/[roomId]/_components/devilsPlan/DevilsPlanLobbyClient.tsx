@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { JoinQr } from "../JoinQr";
+import { DevilsPlanProgressDashboard } from "./DevilsPlanProgressDashboard";
+import { DevilsPlanWinnerBoard } from "./DevilsPlanWinnerBoard";
+import { SafetyBackdrop } from "@/components/SafetyBackdrop";
+import type { DevilsPlanAttemptRow } from "@/components/devilsPlan/DevilsPlanHistoryTable";
+
+type Participant = { id: string; nickname: string; online: boolean };
+type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
+type RoundStatus = "OPEN" | "CLAIMED" | "ROUND_FINISHED" | "GAME_FINISHED";
+type Term = { operator: "+" | "-" | "*" | "/"; number: number };
+
+type DevilsPlanStatusResponse = {
+  status: RunStatus;
+  settings: {
+    roundCount: number;
+    timeLimitSeconds: number;
+    correctPoints: number;
+    wrongPoints: number;
+  };
+  participants: Participant[];
+  currentRoundIndex: number;
+  roundStatus: RoundStatus;
+  holderNickname: string | null;
+  claimExpiresAt: string | null;
+  terms: Term[] | null;
+  targetNumber: number | null;
+  totalAnswerCount: number;
+  remainingAnswerCount: number;
+  revealedCombos: { displayExpression: string; cellIndexOptions: number[][]; foundByNickname: string | null }[];
+  attemptHistory: DevilsPlanAttemptRow[];
+  standings: { participantId: string; nickname: string; totalPoints: number }[];
+  finalStandings?: { nickname: string; totalPoints: number }[];
+};
+
+export function DevilsPlanLobbyClient({
+  roomId,
+  joinUrl,
+  quizTitle,
+}: {
+  roomId: string;
+  joinUrl: string;
+  quizTitle: string;
+}) {
+  const [data, setData] = useState<DevilsPlanStatusResponse | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const pollRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function poll() {
+      try {
+        const res = await fetch(`/api/admin/rooms/${roomId}/devils-plan/status`);
+        if (!res.ok) return;
+        const json = (await res.json()) as DevilsPlanStatusResponse;
+        if (!cancelled) setData(json);
+      } catch {
+        // Transient network error — next poll tick will retry.
+      }
+    }
+    pollRef.current = poll;
+
+    poll();
+    const interval = setInterval(poll, 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [roomId]);
+
+  async function callAction(path: string) {
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/admin/rooms/${roomId}/${path}`, { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) {
+        setActionError(json.error ?? "요청에 실패했습니다");
+        return;
+      }
+      await pollRef.current();
+    } catch {
+      setActionError("네트워크 오류가 발생했습니다");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  let content;
+
+  if (!data) {
+    content = (
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-sm text-zinc-400">불러오는 중...</p>
+      </div>
+    );
+  } else if (data.status === "LOBBY") {
+    content = (
+      <div className="flex min-h-screen flex-col px-6 py-8">
+        {actionError && (
+          <p className="mb-4 text-center text-sm text-red-600">{actionError}</p>
+        )}
+
+        <div className="grid flex-1 grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="flex flex-col items-center justify-center gap-4">
+            <p className="text-lg text-zinc-500">{quizTitle}</p>
+            <JoinQr joinUrl={joinUrl} />
+          </div>
+
+          <div className="flex flex-col items-center justify-center gap-4">
+            <h2 className="text-2xl font-semibold text-zinc-900 sm:text-3xl">
+              참가자 {data.participants.length}명
+            </h2>
+            <div className="max-h-[60vh] w-full max-w-xl overflow-y-auto">
+              {data.participants.length === 0 ? (
+                <p className="text-center text-lg text-zinc-400">
+                  아직 입장한 참가자가 없습니다.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {data.participants.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-3 text-lg"
+                    >
+                      <span
+                        className={`h-3 w-3 shrink-0 rounded-full ${
+                          p.online ? "bg-green-500" : "bg-zinc-300"
+                        }`}
+                      />
+                      <span className="truncate">{p.nickname}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-center gap-2 pt-6">
+          <button
+            type="button"
+            disabled={data.participants.length === 0 || submitting}
+            onClick={() => callAction("start")}
+            className="rounded-md bg-zinc-900 px-10 py-4 text-xl font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
+          >
+            게임 시작
+          </button>
+          {data.participants.length === 0 && (
+            <p className="text-sm text-zinc-400">
+              참가자가 입장해야 시작할 수 있습니다.
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  } else if (data.status === "QUESTION_OPEN") {
+    content = (
+      <div className="flex min-h-screen flex-col items-center justify-center py-8">
+        {actionError && (
+          <p className="mb-4 w-full text-center text-sm text-red-600">{actionError}</p>
+        )}
+        <DevilsPlanProgressDashboard
+          currentRoundIndex={data.currentRoundIndex}
+          roundCount={data.settings.roundCount}
+          holderNickname={data.holderNickname}
+          roundStatus={data.roundStatus}
+          terms={data.terms}
+          targetNumber={data.targetNumber}
+          totalAnswerCount={data.totalAnswerCount}
+          remainingAnswerCount={data.remainingAnswerCount}
+          revealedCombos={data.revealedCombos}
+          attemptHistory={data.attemptHistory}
+          onForceNextRound={() => callAction("devils-plan/force-next-round")}
+          submitting={submitting}
+        />
+      </div>
+    );
+  } else {
+    content = (
+      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8">
+        <h2 className="mb-6 text-3xl font-semibold text-zinc-900 sm:text-4xl">
+          게임이 종료되었습니다
+        </h2>
+        <DevilsPlanWinnerBoard standings={data.finalStandings ?? []} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative min-h-screen overflow-hidden">
+      <SafetyBackdrop />
+      <div className="relative">{content}</div>
+    </div>
+  );
+}

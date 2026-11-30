@@ -5,6 +5,7 @@ import { WaitingRoom } from "./_components/WaitingRoom";
 import { GroupJoinFlow } from "./_components/GroupJoinFlow";
 import { GroupWorkspace } from "./_components/GroupWorkspace";
 import { BaseballParticipantClient } from "./_components/baseball/BaseballParticipantClient";
+import { DevilsPlanParticipantClient } from "./_components/devilsPlan/DevilsPlanParticipantClient";
 
 const PARTICIPANT_COOKIE = "qz_participant";
 
@@ -18,7 +19,7 @@ export default async function RoomPage({
 
   const { data: room } = await admin
     .from("rooms")
-    .select("active_run_id, quizzes(title, mode)")
+    .select("active_run_id, quizzes(title, mode, math_subgame)")
     .eq("public_join_code", joinCode)
     .maybeSingle();
 
@@ -57,6 +58,15 @@ export default async function RoomPage({
       .maybeSingle();
 
     if (participant) {
+      if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "DEVILS_PLAN") {
+        return (
+          <DevilsPlanParticipantClient
+            joinCode={joinCode}
+            quizTitle={quizTitle}
+            nickname={participant.nickname}
+          />
+        );
+      }
       if (quiz?.mode === "MATH_GAME") {
         return (
           <BaseballParticipantClient
