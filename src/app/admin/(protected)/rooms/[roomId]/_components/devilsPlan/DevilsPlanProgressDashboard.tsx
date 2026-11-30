@@ -55,8 +55,8 @@ export function DevilsPlanProgressDashboard({
   const revealedCellSets = revealedCombos.flatMap((c) => c.cellIndexOptions);
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl grid-cols-[320px_1fr] gap-6 px-4">
-      <div className="flex flex-col items-center gap-4">
+    <div className="mx-auto grid w-full max-w-5xl grid-cols-[320px_1fr] gap-x-16 gap-y-6 px-4">
+      <div className="flex flex-col items-center gap-4 border-r border-zinc-200 pr-10">
         <p className="text-lg text-zinc-500">
           라운드 {currentRoundIndex + 1} / {roundCount}
         </p>

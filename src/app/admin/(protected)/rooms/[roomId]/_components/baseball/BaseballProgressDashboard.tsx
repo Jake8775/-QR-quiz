@@ -54,12 +54,12 @@ export function BaseballProgressDashboard({
     remaining !== null ? Math.max(0, Math.min(1, remaining / timeLimitSeconds)) : 1;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-6 px-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-4">
       <p className="text-lg text-zinc-500">
         라운드 {currentRoundIndex + 1} / {roundCount} (완료 {roundWins})
       </p>
 
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-1">
         {roundStatus === "TURN_ACTIVE" ? (
           <>
             <p className="text-2xl font-semibold text-zinc-900">
@@ -89,8 +89,8 @@ export function BaseballProgressDashboard({
         현재 차례 강제 패스
       </button>
 
-      <div className="w-full max-w-3xl">
-        <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
+      <div className="mt-2 w-full max-w-3xl">
+        <p className="mb-2 text-base font-medium text-zinc-500">시도 기록</p>
         <BaseballHistoryTable rows={guessHistory} allowMultiColumn />
       </div>
     </div>

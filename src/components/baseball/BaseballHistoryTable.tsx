@@ -39,6 +39,11 @@ export function BaseballHistoryTable({
       : allowMultiColumn && columnCount === 2
         ? "columns-2"
         : "columns-1";
+  // allowMultiColumn is only ever passed true by the wide presenter
+  // dashboard (meant to be read across the room), so it doubles as the
+  // signal for a larger size too -- the mobile participant screen stays
+  // at text-base where text-lg would crowd the max-w-sm container.
+  const textSizeClass = allowMultiColumn ? "text-lg" : "text-base";
 
   return (
     <div className={`${columnsClass} gap-3`}>
@@ -48,7 +53,7 @@ export function BaseballHistoryTable({
         .map((row, i) => (
           <div
             key={i}
-            className="mb-1 flex items-center gap-3 break-inside-avoid rounded-md bg-zinc-50 px-3 py-2 text-base"
+            className={`mb-1.5 flex items-center gap-3 break-inside-avoid rounded-md bg-zinc-50 px-3 py-2.5 ${textSizeClass}`}
           >
             <span className="flex-1 truncate font-medium text-zinc-700">{row.nickname}</span>
             {row.isTimeout ? (

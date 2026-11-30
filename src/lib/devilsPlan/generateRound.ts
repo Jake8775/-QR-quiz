@@ -102,50 +102,47 @@ function findTargetNumber(combos: Combo[]): number | null {
 
 // Combos sharing the same displayExpression (same 3 numbers + 2
 // operators, regardless of which cells happened to produce it) collapse
-// into a single AnswerCombo -- the de-dup rule confirmed with the user.
+// into a single AnswerCombo -- the de-dup rule confirmed with the user,
+// who explicitly rejected a narrower version of this fix that only
+// merged orderings sharing the same leading cell (e.g. "6+4-6" vs
+// "6-6+4"): "3+2+1"과 "1+2+3"도 같은 정답으로 봐야 한다 -- i.e. ANY
+// reordering of the same 3 physical cells that still evaluates to
+// target is the same answer, including orderings where a *different*
+// cell ends up in the leading slot.
 //
 // Two-stage grouping:
-// Stage 1 -- physical cell-set normalization: for a fixed leading cell
-// i, swapping the j/k slots (j<->k) picks the same 3 physical cells but
-// can produce two different expr strings (e.g. "6+4-6" vs "6-6+4") that
-// both happen to equal target. Group by physicalKey = `${i}:${min(j,k)}:${max(j,k)}`
-// so those collapse into one entry; j<k is preferred as the
-// representative expr when both orders are present (otherwise whichever
-// single order exists is used), and cellIndices from every combo in the
-// group are kept as cellIndexOptions.
+// Stage 1 -- physical cell-set normalization: group by the fully
+// sorted triple of cell indices (order-independent), not just a
+// partial key that kept one slot fixed. evaluateAllCombos iterates
+// (i,j,k) with i ascending, then j, then k, so for a given sorted
+// triple the first combo encountered that hits target is always the
+// same one for the same `terms` input -- that's used as the
+// representative expr, and every combo's cellIndices in the group
+// (every valid ordering of these 3 cells that hits target) is kept as
+// a cellIndexOption so the submit route still accepts any of them.
 // Stage 2 -- re-group stage 1's results by their representative
 // displayExpression, merging cellIndexOptions across different physical
 // cell-sets that happen to produce the same numbers/operators. This
 // stage already existed and is correct/kept as-is.
 function extractAnswerCombinations(combos: Combo[], target: number): AnswerCombo[] {
-  type PhysicalGroup = {
-    representativeExpr: string;
-    hasJLessK: boolean;
-    cellIndexOptions: [number, number, number][];
-  };
-  const byPhysicalKey = new Map<string, PhysicalGroup>();
+  const byPhysicalKey = new Map<
+    string,
+    { representativeExpr: string; cellIndexOptions: [number, number, number][] }
+  >();
 
   for (const c of combos) {
     if (c.value !== target) continue;
-    const [i, j, k] = c.cellIndices;
-    const physicalKey = `${i}:${Math.min(j, k)}:${Math.max(j, k)}`;
-    const jLessK = j < k;
+    const physicalKey = c.cellIndices.slice().sort((a, b) => a - b).join(":");
 
     const existing = byPhysicalKey.get(physicalKey);
     if (!existing) {
       byPhysicalKey.set(physicalKey, {
         representativeExpr: c.expr,
-        hasJLessK: jLessK,
         cellIndexOptions: [c.cellIndices],
       });
       continue;
     }
     existing.cellIndexOptions.push(c.cellIndices);
-    // Prefer the j<k ordering's expr as the representative once seen.
-    if (jLessK && !existing.hasJLessK) {
-      existing.representativeExpr = c.expr;
-      existing.hasJLessK = true;
-    }
   }
 
   const byExpr = new Map<string, [number, number, number][]>();

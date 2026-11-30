@@ -24,20 +24,32 @@ const RESULT_CLASS: Record<CubeAttemptRow["result"], string> = {
 // submitted number (R6: 오답/시간초과로 제출된 숫자를 그대로 노출해도
 // 됨) rather than an expression string. The correct answer itself never
 // appears here even after the round ends.
-export function CubeHistoryTable({ rows }: { rows: CubeAttemptRow[] }) {
+//
+// large defaults to false since the participant screen is mobile-width
+// (max-w-sm); only the wide presenter dashboard (meant to be read
+// across the room) opts in to the bigger size.
+export function CubeHistoryTable({
+  rows,
+  large = false,
+}: {
+  rows: CubeAttemptRow[];
+  large?: boolean;
+}) {
   if (rows.length === 0) {
     return <p className="text-sm text-zinc-400">아직 시도한 사람이 없습니다.</p>;
   }
 
+  const textSizeClass = large ? "text-lg" : "text-base";
+
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       {rows
         .slice()
         .reverse()
         .map((row, i) => (
           <div
             key={i}
-            className="flex items-center gap-3 rounded-md bg-zinc-50 px-3 py-2 text-base"
+            className={`flex items-center gap-3 rounded-md bg-zinc-50 px-3 py-2.5 ${textSizeClass}`}
           >
             <span className="flex-1 truncate font-medium text-zinc-700">{row.nickname}</span>
             {row.result === "TIMEOUT" ? (

@@ -86,7 +86,7 @@ export function CubeProgressDashboard({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-2">
         <div className="flex flex-col items-center gap-6 rounded-xl border border-zinc-200 bg-white px-6 py-6">
           <div className="flex flex-wrap justify-center gap-6">
             <ProjectionGrid label="앞에서 본 모습" grid={frontView} />
@@ -142,15 +142,15 @@ export function CubeProgressDashboard({
           </p>
 
           <div>
-            <p className="mb-2 text-sm font-medium text-zinc-500">현재 순위 (상위 4명)</p>
+            <p className="mb-2 text-base font-medium text-zinc-500">현재 순위 (상위 4명)</p>
             {topStandings.length === 0 ? (
               <p className="text-sm text-zinc-400">아직 기록이 없습니다.</p>
             ) : (
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1.5">
                 {topStandings.map((s, i) => (
                   <div
                     key={s.participantId}
-                    className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2 text-base"
+                    className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2.5 text-lg"
                   >
                     <span className="w-6 text-zinc-400">{i + 1}</span>
                     <span className="flex-1 truncate font-medium text-zinc-700">{s.nickname}</span>
@@ -162,8 +162,8 @@ export function CubeProgressDashboard({
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
-            <CubeHistoryTable rows={attemptHistory} />
+            <p className="mb-2 text-base font-medium text-zinc-500">시도 기록</p>
+            <CubeHistoryTable rows={attemptHistory} large />
           </div>
         </div>
       </div>
