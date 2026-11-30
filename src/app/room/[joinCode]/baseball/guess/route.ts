@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredTurn } from "@/lib/baseballGame/resolveExpiredTurn";
 import { nextSeatParticipantId } from "@/lib/baseballGame/turnOrder";
 import { buildActiveTurnFields } from "@/lib/baseballGame/turnAssignment";
+import { casUpdateGameState } from "@/lib/baseballGame/casUpdateGameState";
 import { computeStrikeBall } from "@/lib/baseballGame/judge";
 import { guessSchema } from "@/lib/validation/baseball";
 
@@ -128,16 +129,13 @@ export async function POST(
 
   if (!isWin) {
     const nextId = await nextSeatParticipantId(admin, runId, participant.id);
-    const { error: passError } = await admin
-      .from("baseball_game_state")
-      .update({
-        ...buildActiveTurnFields(nextId, settings.time_limit_seconds),
-        status_version: state.status_version + 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("run_id", runId)
-      .eq("status_version", state.status_version);
-    if (passError) {
+    const passResult = await casUpdateGameState(
+      admin,
+      runId,
+      state.status_version,
+      () => buildActiveTurnFields(nextId, settings.time_limit_seconds),
+    );
+    if (!passResult.ok) {
       return NextResponse.json({ error: "차례 전환에 실패했습니다" }, { status: 500 });
     }
     return NextResponse.json({ ok: true, ...result, isWin: false });
@@ -156,19 +154,13 @@ export async function POST(
   const nextTurnHolder = await nextSeatParticipantId(admin, runId, participant.id);
 
   if (isLastRound) {
-    const { error: finishError } = await admin
-      .from("baseball_game_state")
-      .update({
-        round_status: "GAME_FINISHED",
-        current_turn_participant_id: null,
-        turn_claimed_at: null,
-        turn_expires_at: null,
-        status_version: state.status_version + 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("run_id", runId)
-      .eq("status_version", state.status_version);
-    if (finishError) {
+    const finishResult = await casUpdateGameState(admin, runId, state.status_version, () => ({
+      round_status: "GAME_FINISHED",
+      current_turn_participant_id: null,
+      turn_claimed_at: null,
+      turn_expires_at: null,
+    }));
+    if (!finishResult.ok) {
       return NextResponse.json({ error: "게임 종료 처리에 실패했습니다" }, { status: 500 });
     }
     await admin
@@ -178,17 +170,11 @@ export async function POST(
     return NextResponse.json({ ok: true, ...result, isWin: true, gameFinished: true });
   }
 
-  const { error: nextRoundError } = await admin
-    .from("baseball_game_state")
-    .update({
-      current_round_index: state.current_round_index + 1,
-      ...buildActiveTurnFields(nextTurnHolder, settings.time_limit_seconds),
-      status_version: state.status_version + 1,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("run_id", runId)
-    .eq("status_version", state.status_version);
-  if (nextRoundError) {
+  const nextRoundResult = await casUpdateGameState(admin, runId, state.status_version, () => ({
+    current_round_index: state.current_round_index + 1,
+    ...buildActiveTurnFields(nextTurnHolder, settings.time_limit_seconds),
+  }));
+  if (!nextRoundResult.ok) {
     return NextResponse.json({ error: "다음 라운드 전환에 실패했습니다" }, { status: 500 });
   }
 

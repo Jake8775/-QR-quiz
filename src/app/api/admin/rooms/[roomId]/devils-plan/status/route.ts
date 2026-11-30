@@ -97,6 +97,19 @@ export async function GET(
     }));
   const remainingAnswerCount = totalAnswerCount - revealedCombos.length;
 
+  // Only populated once the round is ROUND_FINISHED (either naturally,
+  // every combo consumed -- in which case this is always empty -- or by
+  // a presenter skip while combos remained) -- never exposed while the
+  // round is still OPEN/CLAIMED, since that would leak the secret
+  // answer set mid-round (R: 참가자가 포기하면 못 푼 정답을 볼 수 있게, but
+  // only once the round has actually ended).
+  const unsolvedCombos =
+    state?.round_status === "ROUND_FINISHED"
+      ? (roundAnswers ?? [])
+          .filter((a) => !a.consumed_at)
+          .map((a) => ({ displayExpression: a.display_expression }))
+      : [];
+
   const { data: attempts } = await supabase
     .from("devils_plan_attempts")
     .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
@@ -134,6 +147,7 @@ export async function GET(
     totalAnswerCount,
     remainingAnswerCount,
     revealedCombos,
+    unsolvedCombos,
     attemptHistory,
     standings,
     finalStandings,

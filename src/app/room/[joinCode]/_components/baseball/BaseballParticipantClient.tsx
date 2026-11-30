@@ -100,15 +100,27 @@ export function BaseballParticipantClient({
     content = <p className="text-sm text-zinc-400">불러오는 중...</p>;
   } else if (data.status === "LOBBY") {
     content = (
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex w-full max-w-sm flex-col items-center gap-4">
         <p className="text-lg font-medium text-zinc-900">{nickname}님, 입장 완료</p>
         <p className="text-sm text-zinc-500">진행자가 게임을 시작하면 바로 보여드릴게요.</p>
+        <div className="w-full rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+          <p className="mb-2 font-semibold text-zinc-900">게임 방법</p>
+          <ul className="list-disc space-y-1 pl-4">
+            <li>참가자들이 돌아가며 순서대로 숫자를 추측합니다.</li>
+            <li>내 차례가 되면 바로 숫자 입력창이 열리고, 제한 시간 안에 제출해야 합니다.</li>
+            <li>
+              자리 수가 모두 맞으면 스트라이크(S), 숫자는 있지만 자리가 다르면 볼(B), 전혀
+              없으면 아웃(O)으로 알려줍니다.
+            </li>
+            <li>모든 숫자를 스트라이크로 맞히면 그 라운드에서 승리합니다.</li>
+          </ul>
+        </div>
       </div>
     );
   } else if (data.status === "QUESTION_OPEN") {
     content = (
       <div className="flex w-full max-w-sm flex-col gap-5">
-        <p className="text-center text-sm text-zinc-500">
+        <p className="text-center text-lg font-medium text-zinc-500">
           라운드 {data.currentRoundIndex + 1} / {data.roundCount}
         </p>
         {data.roundStatus === "TURN_ACTIVE" && (

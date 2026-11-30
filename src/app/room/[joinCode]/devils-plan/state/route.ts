@@ -99,6 +99,16 @@ export async function GET(
     }));
   const remainingAnswerCount = totalAnswerCount - revealedCombos.length;
 
+  // See status/route.ts's identical field for the full rationale --
+  // only populated once the round has actually ended (ROUND_FINISHED),
+  // never while still OPEN/CLAIMED.
+  const unsolvedCombos =
+    state?.round_status === "ROUND_FINISHED"
+      ? (roundAnswers ?? [])
+          .filter((a) => !a.consumed_at)
+          .map((a) => ({ displayExpression: a.display_expression }))
+      : [];
+
   const { data: attempts } = await admin
     .from("devils_plan_attempts")
     .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
@@ -137,6 +147,7 @@ export async function GET(
     totalAnswerCount,
     remainingAnswerCount,
     revealedCombos,
+    unsolvedCombos,
     attemptHistory,
     standings,
     finalStandings,

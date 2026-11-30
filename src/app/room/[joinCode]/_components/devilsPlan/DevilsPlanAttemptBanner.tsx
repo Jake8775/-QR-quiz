@@ -17,6 +17,7 @@ export function DevilsPlanAttemptBanner({
   isMyTurn,
   holderNickname,
   roundStatus,
+  claimExpiresAt,
   terms,
   revealedCombos,
   onClaim,
@@ -27,6 +28,7 @@ export function DevilsPlanAttemptBanner({
   isMyTurn: boolean;
   holderNickname: string | null;
   roundStatus: RoundStatus;
+  claimExpiresAt: string | null;
   terms: Term[];
   revealedCombos: { cellIndexOptions: number[][] }[];
   onClaim: () => void;
@@ -35,6 +37,25 @@ export function DevilsPlanAttemptBanner({
   error: string | null;
 }) {
   const [selectedCells, setSelectedCells] = useState<number[]>([]);
+
+  // Belt-and-suspenders reset, done during render (not an effect) so it
+  // takes effect before this render ever paints a stale selection: the
+  // parent's key (round/holder/status) already remounts this component
+  // for the common case, but if the SAME participant submits and then
+  // re-claims before the next 2.5s poll lands, two consecutive polls can
+  // both show isMyTurn=true/roundStatus=CLAIMED with no observed OPEN
+  // state in between -- the key never changes, so no remount happens,
+  // and a stale selection would otherwise survive into the new attempt
+  // (reported bug: 체크표시가 리셋되지 않고 남아있음). claimExpiresAt is a
+  // fresh timestamp on every single claim (including the same
+  // participant re-claiming), so tracking the last-seen value and
+  // clearing the selection whenever it changes catches that no-remount
+  // case too.
+  const [lastClaimExpiresAt, setLastClaimExpiresAt] = useState(claimExpiresAt);
+  if (claimExpiresAt !== lastClaimExpiresAt) {
+    setLastClaimExpiresAt(claimExpiresAt);
+    setSelectedCells([]);
+  }
 
   const revealedCellSets = revealedCombos.flatMap((c) => c.cellIndexOptions);
 

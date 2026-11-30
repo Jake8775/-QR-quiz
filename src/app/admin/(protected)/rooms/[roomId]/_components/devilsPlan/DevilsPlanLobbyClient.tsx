@@ -30,6 +30,7 @@ type DevilsPlanStatusResponse = {
   totalAnswerCount: number;
   remainingAnswerCount: number;
   revealedCombos: { displayExpression: string; cellIndexOptions: number[][]; foundByNickname: string | null }[];
+  unsolvedCombos: { displayExpression: string }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings: { participantId: string; nickname: string; totalPoints: number }[];
   finalStandings?: { nickname: string; totalPoints: number }[];
@@ -174,6 +175,7 @@ export function DevilsPlanLobbyClient({
           totalAnswerCount={data.totalAnswerCount}
           remainingAnswerCount={data.remainingAnswerCount}
           revealedCombos={data.revealedCombos}
+          unsolvedCombos={data.unsolvedCombos}
           attemptHistory={data.attemptHistory}
           standings={data.standings}
           onForceNextRound={() => callAction("devils-plan/force-next-round")}

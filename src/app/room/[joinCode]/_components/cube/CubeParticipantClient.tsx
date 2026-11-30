@@ -122,16 +122,29 @@ export function CubeParticipantClient({
     content = <p className="text-sm text-zinc-400">불러오는 중...</p>;
   } else if (data.status === "LOBBY") {
     content = (
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex w-full max-w-sm flex-col items-center gap-4">
         <p className="text-lg font-medium text-zinc-900">{nickname}님, 입장 완료</p>
         <p className="text-sm text-zinc-500">진행자가 게임을 시작하면 바로 보여드릴게요.</p>
+        <div className="w-full rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+          <p className="mb-2 font-semibold text-zinc-900">게임 방법</p>
+          <ul className="list-disc space-y-1 pl-4">
+            <li>쌓여있는 큐브를 앞/옆/위에서 본 모습만 보고 개수를 맞힙니다.</li>
+            <li>&quot;정답시도?&quot;를 먼저 누른 사람이 시도권을 가져갑니다(선착순).</li>
+            <li>문제에 따라 맞힐 수 있는 &quot;최대 개수&quot; 또는 &quot;최소 개수&quot;가 다릅니다.</li>
+            <li>
+              오답이어도 그 문제는 끝나지 않습니다 — 감점되고 다시 누구나 시도할 수 있게
+              풀립니다.
+            </li>
+            <li>누군가 정답을 맞혀야만 다음 문제로 넘어갑니다.</li>
+          </ul>
+        </div>
       </div>
     );
   } else if (data.status === "QUESTION_OPEN" && data.frontView && data.sideView && data.topView) {
     content = (
       <div className="flex w-full max-w-sm flex-col gap-5">
         <div className="text-center">
-          <p className="text-sm text-zinc-500">
+          <p className="text-lg font-medium text-zinc-500">
             라운드 {data.currentRoundIndex + 1} / {data.roundCount}
           </p>
           <p className="mt-1 text-xl font-bold text-zinc-900">

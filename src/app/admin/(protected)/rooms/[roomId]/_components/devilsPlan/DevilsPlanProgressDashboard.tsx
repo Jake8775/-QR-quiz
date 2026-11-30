@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatDisplayExpression } from "@/lib/devilsPlan/format";
 import { DevilsPlanHistoryTable, type DevilsPlanAttemptRow } from "@/components/devilsPlan/DevilsPlanHistoryTable";
 import { DevilsPlanLiveLeaderboard } from "@/components/devilsPlan/DevilsPlanLiveLeaderboard";
 import { DevilsPlanRevealedAnswersList } from "@/components/devilsPlan/DevilsPlanRevealedAnswersList";
@@ -23,6 +24,7 @@ export function DevilsPlanProgressDashboard({
   totalAnswerCount,
   remainingAnswerCount,
   revealedCombos,
+  unsolvedCombos,
   attemptHistory,
   standings,
   onForceNextRound,
@@ -41,6 +43,7 @@ export function DevilsPlanProgressDashboard({
     cellIndexOptions: number[][];
     foundByNickname: string | null;
   }[];
+  unsolvedCombos: { displayExpression: string }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings: Standing[];
   onForceNextRound: () => void;
@@ -53,6 +56,12 @@ export function DevilsPlanProgressDashboard({
   }
 
   const revealedCellSets = revealedCombos.flatMap((c) => c.cellIndexOptions);
+  const isLastRound = currentRoundIndex + 1 >= roundCount;
+  // Round is over (naturally or by a presenter skip) but hasn't
+  // actually moved to the next round_index yet -- the presenter must
+  // click once more (R: 진행자가 버튼 눌러야 다음문제로 넘어가거나 최종순위로
+  // 가거나 해야된다) after seeing which combos went unsolved.
+  const roundOver = roundStatus === "ROUND_FINISHED";
 
   return (
     <div className="mx-auto grid w-full max-w-5xl grid-cols-[320px_1fr] gap-x-16 gap-y-6 px-4">
@@ -65,8 +74,27 @@ export function DevilsPlanProgressDashboard({
         <DevilsPlanLiveGrid terms={terms} revealedCellSets={revealedCellSets} />
 
         <p className="text-xl font-semibold text-zinc-900">
-          {roundStatus === "CLAIMED" ? `${holderNickname} 님 시도 중` : "시도 대기 중"}
+          {roundStatus === "CLAIMED"
+            ? `${holderNickname} 님 시도 중`
+            : roundOver
+              ? "라운드 종료"
+              : "시도 대기 중"}
         </p>
+
+        {roundOver && unsolvedCombos.length > 0 && (
+          <div className="w-full rounded-md border border-blue-200 bg-blue-50 px-4 py-3">
+            <p className="mb-1.5 text-sm font-medium text-blue-800">
+              참가자들이 못 맞힌 정답
+            </p>
+            <div className="flex flex-col gap-1">
+              {unsolvedCombos.map((combo, i) => (
+                <p key={i} className="text-base font-semibold text-blue-700">
+                  {formatDisplayExpression(combo.displayExpression)} = {targetNumber}
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
 
         {confirmingSkip ? (
           <div className="flex flex-col items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3">
@@ -94,6 +122,15 @@ export function DevilsPlanProgressDashboard({
               </button>
             </div>
           </div>
+        ) : roundOver ? (
+          <button
+            type="button"
+            onClick={onForceNextRound}
+            disabled={submitting}
+            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
+          >
+            {isLastRound ? "최종 순위 보기" : "다음 라운드로"}
+          </button>
         ) : (
           <button
             type="button"

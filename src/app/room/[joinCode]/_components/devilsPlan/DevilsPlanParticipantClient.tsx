@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { CountdownTimer } from "@/components/CountdownTimer";
+import { formatDisplayExpression } from "@/lib/devilsPlan/format";
 import {
   DevilsPlanHistoryTable,
   type DevilsPlanAttemptRow,
@@ -37,6 +38,7 @@ type DevilsPlanStateResponse = {
     cellIndexOptions: number[][];
     foundByNickname: string | null;
   }[];
+  unsolvedCombos: { displayExpression: string }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings?: { participantId: string; nickname: string; totalPoints: number }[];
   finalStandings?: { nickname: string; totalPoints: number }[];
@@ -132,24 +134,59 @@ export function DevilsPlanParticipantClient({
     content = <p className="text-sm text-zinc-400">불러오는 중...</p>;
   } else if (data.status === "LOBBY") {
     content = (
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex w-full max-w-sm flex-col items-center gap-4">
         <p className="text-lg font-medium text-zinc-900">{nickname}님, 입장 완료</p>
         <p className="text-sm text-zinc-500">진행자가 게임을 시작하면 바로 보여드릴게요.</p>
+        <div className="w-full rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+          <p className="mb-2 font-semibold text-zinc-900">게임 방법</p>
+          <ul className="list-disc space-y-1 pl-4">
+            <li>&quot;정답시도?&quot;를 먼저 누른 사람이 시도권을 가져갑니다(선착순).</li>
+            <li>3x3판에서 숫자 3개를 순서대로 눌러 목표 숫자를 만들면 정답입니다.</li>
+            <li>
+              <strong>첫 번째로 누른 칸의 기호(+, -, ×, ÷)는 무시</strong>되고 숫자만 계산에
+              쓰입니다.
+            </li>
+            <li>
+              <strong>같은 숫자 3개를 순서만 바꿔서 만든 정답은 같은 정답으로 처리</strong>
+              됩니다 — 중복으로 또 맞혀도 점수가 들어오지 않습니다.
+            </li>
+            <li>정답이면 점수를 얻고, 오답이거나 시간 초과면 감점됩니다.</li>
+          </ul>
+        </div>
       </div>
     );
   } else if (data.status === "QUESTION_OPEN" && data.terms) {
     content = (
       <div className="flex w-full max-w-sm flex-col gap-5">
         <div className="text-center">
-          <p className="text-sm text-zinc-500">
+          <p className="text-lg font-medium text-zinc-500">
             라운드 {data.currentRoundIndex + 1} / {data.roundCount}
           </p>
           <p className="mt-1 text-2xl font-bold text-zinc-900">목표: {data.targetNumber}</p>
-          <p className="text-xs text-zinc-400">
-            정답 {data.totalAnswerCount}개 중 {data.remainingAnswerCount}개 남음
+          <p className="mt-1 text-base font-medium text-zinc-500">
+            정답 {data.totalAnswerCount}개 중 {data.totalAnswerCount - data.remainingAnswerCount}개
+            맞춤
           </p>
         </div>
         {data.standings && <DevilsPlanLiveLeaderboard standings={data.standings} />}
+        {data.roundStatus === "ROUND_FINISHED" && (
+          <div className="flex flex-col items-center gap-1">
+            <p className="text-base font-semibold text-zinc-900">라운드 종료</p>
+            <p className="text-sm text-zinc-500">진행자가 다음으로 넘어가면 이어서 진행됩니다.</p>
+          </div>
+        )}
+        {data.roundStatus === "ROUND_FINISHED" && data.unsolvedCombos.length > 0 && (
+          <div className="w-full rounded-md border border-blue-200 bg-blue-50 px-4 py-3">
+            <p className="mb-1.5 text-sm font-medium text-blue-800">못 맞힌 정답</p>
+            <div className="flex flex-col gap-1">
+              {data.unsolvedCombos.map((combo, i) => (
+                <p key={i} className="text-base font-semibold text-blue-700">
+                  {formatDisplayExpression(combo.displayExpression)} = {data.targetNumber}
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
         {data.roundStatus === "CLAIMED" && (
           <CountdownTimer
             expiresAt={data.claimExpiresAt}
@@ -161,6 +198,7 @@ export function DevilsPlanParticipantClient({
           isMyTurn={data.isMyTurn}
           holderNickname={data.holderNickname}
           roundStatus={data.roundStatus}
+          claimExpiresAt={data.claimExpiresAt}
           terms={data.terms}
           revealedCombos={data.revealedCombos}
           onClaim={handleClaim}

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nextSeatParticipantId } from "@/lib/baseballGame/turnOrder";
 import { buildActiveTurnFields } from "@/lib/baseballGame/turnAssignment";
+import { casUpdateGameState } from "@/lib/baseballGame/casUpdateGameState";
 
 // Unlike group mode's lock force-release (pre-game-start only), this
 // must work mid-game: even though every turn starts TURN_ACTIVE with
@@ -84,18 +85,10 @@ export async function POST(
     state.current_turn_participant_id,
   );
 
-  const { data: updated, error: updateError } = await admin
-    .from("baseball_game_state")
-    .update({
-      ...buildActiveTurnFields(nextId, settings.time_limit_seconds),
-      status_version: state.status_version + 1,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("run_id", runId)
-    .eq("status_version", state.status_version)
-    .select("run_id")
-    .maybeSingle();
-  if (updateError || !updated) {
+  const result = await casUpdateGameState(admin, runId, state.status_version, () =>
+    buildActiveTurnFields(nextId, settings.time_limit_seconds),
+  );
+  if (!result.ok) {
     return NextResponse.json(
       { error: "다른 요청과 충돌했습니다. 다시 시도해주세요" },
       { status: 409 },

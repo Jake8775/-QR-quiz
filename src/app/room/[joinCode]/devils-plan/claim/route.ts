@@ -72,6 +72,12 @@ export async function POST(
   if (state.round_status === "GAME_FINISHED") {
     return NextResponse.json({ error: "게임이 종료되었습니다" }, { status: 409 });
   }
+  if (state.round_status === "ROUND_FINISHED") {
+    return NextResponse.json(
+      { error: "이 라운드는 종료되었습니다. 진행자가 다음 라운드로 넘어가길 기다려주세요" },
+      { status: 409 },
+    );
+  }
   if (state.round_status === "CLAIMED") {
     return NextResponse.json(
       { error: "다른 참가자가 이미 시도 중입니다" },

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredAttempt } from "@/lib/devilsPlan/resolveExpiredAttempt";
-import { advanceRound } from "@/lib/devilsPlan/advanceRound";
+import { finishRound } from "@/lib/devilsPlan/advanceRound";
 import { buildExpression, isValidCellSelection } from "@/lib/devilsPlan/judge";
 import { cellSelectionSchema } from "@/lib/validation/devilsPlan";
 
@@ -182,7 +182,7 @@ export async function POST(
       .is("consumed_at", null);
 
     if ((remaining ?? 0) === 0) {
-      const result = await advanceRound(admin, runId, state, settings.round_count);
+      const result = await finishRound(admin, runId, state);
       if (result.error) {
         return NextResponse.json({ error: result.error }, { status: 500 });
       }
