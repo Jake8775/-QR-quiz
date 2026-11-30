@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredAttempt } from "@/lib/cubeGame/resolveExpiredAttempt";
-import { advanceRound } from "@/lib/cubeGame/advanceRound";
+import { finishRound } from "@/lib/cubeGame/advanceRound";
 import { cubeGuessSchema } from "@/lib/validation/cubeGame";
 
 const PARTICIPANT_COOKIE = "qz_participant";
@@ -122,7 +122,7 @@ export async function POST(
     .eq("holder_participant_id", participant.id);
 
   if (isCorrect) {
-    const result = await advanceRound(admin, runId, state, settings.round_count);
+    const result = await finishRound(admin, runId, state);
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: 500 });
     }

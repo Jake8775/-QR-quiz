@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   baseballSetupSchema,
   isValidBaseballNumber,
+  type BaseballRoundAnswerInput,
   type BaseballSetupInput,
 } from "@/lib/validation/baseball";
 import { createBaseballRoomAction } from "../../baseball-actions";
@@ -12,13 +13,22 @@ import { createBaseballRoomAction } from "../../baseball-actions";
 // Round count is derived from roundAnswers.length (not a separate
 // input) -- resizing the answers array IS resizing the round count, so
 // there's only one source of truth instead of two fields that could
-// disagree.
+// disagree. Each round is independently either "manual" (presenter
+// types the digits, kept in `answer`) or "random" (server rolls it at
+// room-creation time -- `answer` here is just the client-side draft
+// text for the manual input, discarded/never sent when mode is
+// "random", so a random round's digits never exist on the client at
+// all, let alone in a request body the presenter could inspect).
+type RoundDraft = { mode: "manual" | "random"; answer: string };
+
 export function BaseballRoomSetupForm() {
   const router = useRouter();
   const [topic, setTopic] = useState("");
   const [digitCount, setDigitCount] = useState(3);
   const [timeLimitSeconds, setTimeLimitSeconds] = useState(30);
-  const [roundAnswers, setRoundAnswers] = useState<string[]>([""]);
+  const [roundAnswers, setRoundAnswers] = useState<RoundDraft[]>([
+    { mode: "manual", answer: "" },
+  ]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -27,7 +37,7 @@ export function BaseballRoomSetupForm() {
     setRoundAnswers((prev) => {
       const next = [...prev];
       if (clamped > next.length) {
-        while (next.length < clamped) next.push("");
+        while (next.length < clamped) next.push({ mode: "manual", answer: "" });
       } else {
         next.length = clamped;
       }
@@ -37,13 +47,20 @@ export function BaseballRoomSetupForm() {
 
   function updateAnswer(index: number, value: string) {
     const digitsOnly = value.replace(/\D/g, "").slice(0, digitCount);
-    setRoundAnswers((prev) => prev.map((a, i) => (i === index ? digitsOnly : a)));
+    setRoundAnswers((prev) =>
+      prev.map((r, i) => (i === index ? { ...r, answer: digitsOnly } : r)),
+    );
   }
 
-  function answerError(answer: string): string | null {
-    if (!answer) return null;
-    if (answer.length !== digitCount) return `${digitCount}자리를 입력하세요`;
-    if (!isValidBaseballNumber(answer, digitCount)) return "중복된 숫자가 있습니다";
+  function setRoundMode(index: number, mode: "manual" | "random") {
+    setRoundAnswers((prev) => prev.map((r, i) => (i === index ? { ...r, mode } : r)));
+  }
+
+  function answerError(round: RoundDraft): string | null {
+    if (round.mode === "random") return null;
+    if (!round.answer) return null;
+    if (round.answer.length !== digitCount) return `${digitCount}자리를 입력하세요`;
+    if (!isValidBaseballNumber(round.answer, digitCount)) return "중복된 숫자가 있습니다";
     return null;
   }
 
@@ -55,7 +72,9 @@ export function BaseballRoomSetupForm() {
       topic,
       digitCount,
       timeLimitSeconds,
-      roundAnswers,
+      roundAnswers: roundAnswers.map<BaseballRoundAnswerInput>((r) =>
+        r.mode === "random" ? { mode: "random" } : { mode: "manual", answer: r.answer },
+      ),
     };
     const clientCheck = baseballSetupSchema.safeParse(input);
     if (!clientCheck.success) {
@@ -133,21 +152,55 @@ export function BaseballRoomSetupForm() {
 
         <div className="flex flex-col gap-2">
           <span className="text-sm text-zinc-700">라운드별 정답</span>
-          {roundAnswers.map((answer, i) => {
-            const err = answerError(answer);
+          <span className="text-xs text-zinc-400">
+            &quot;랜덤&quot;으로 두면 방 생성 시 서버가 무작위로 정답을 정하고, 진행자인
+            나도 그 숫자를 볼 수 없습니다.
+          </span>
+          {roundAnswers.map((round, i) => {
+            const err = answerError(round);
             return (
               <div key={i} className="flex items-center gap-2">
                 <span className="w-16 shrink-0 text-sm text-zinc-500">
                   라운드 {i + 1}
                 </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={answer}
-                  onChange={(e) => updateAnswer(i, e.target.value)}
-                  placeholder={`${digitCount}자리 숫자`}
-                  className="w-32 rounded-md border border-zinc-300 px-3 py-2 text-center text-sm tracking-widest outline-none focus:border-zinc-500"
-                />
+                <div className="flex items-center gap-1 rounded-md border border-zinc-300 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setRoundMode(i, "manual")}
+                    className={`rounded-sm px-2 py-1 transition-colors ${
+                      round.mode === "manual"
+                        ? "bg-zinc-900 text-white"
+                        : "text-zinc-600 hover:bg-zinc-100"
+                    }`}
+                  >
+                    직접 입력
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRoundMode(i, "random")}
+                    className={`rounded-sm px-2 py-1 transition-colors ${
+                      round.mode === "random"
+                        ? "bg-zinc-900 text-white"
+                        : "text-zinc-600 hover:bg-zinc-100"
+                    }`}
+                  >
+                    랜덤
+                  </button>
+                </div>
+                {round.mode === "manual" ? (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={round.answer}
+                    onChange={(e) => updateAnswer(i, e.target.value)}
+                    placeholder={`${digitCount}자리 숫자`}
+                    className="w-32 rounded-md border border-zinc-300 px-3 py-2 text-center text-sm tracking-widest outline-none focus:border-zinc-500"
+                  />
+                ) : (
+                  <span className="w-32 rounded-md border border-dashed border-zinc-300 px-3 py-2 text-center text-sm text-zinc-400">
+                    방 생성 시 결정
+                  </span>
+                )}
                 {err && <span className="text-xs text-red-600">{err}</span>}
               </div>
             );

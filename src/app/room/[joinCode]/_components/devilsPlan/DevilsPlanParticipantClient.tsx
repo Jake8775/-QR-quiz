@@ -66,7 +66,14 @@ export function DevilsPlanParticipantClient({
         const res = await fetch(`/room/${joinCode}/devils-plan/state`);
         if (!res.ok) return;
         const json = (await res.json()) as DevilsPlanStateResponse;
-        if (!cancelled) setData(json);
+        if (!cancelled) {
+          // Batched in the same tick as this poll's own state update
+          // (not a separate `finally` in the action handler) -- see
+          // runActionThenPoll's comment for why that matters. A no-op
+          // when nothing was submitting (every routine interval tick).
+          setData(json);
+          setSubmitting(false);
+        }
       } catch {
         // Transient network error — next poll tick will retry.
       }
@@ -88,44 +95,54 @@ export function DevilsPlanParticipantClient({
     return () => clearInterval(interval);
   }, [joinCode]);
 
-  async function handleClaim() {
+  // submitting is cleared from INSIDE the poll that follows a
+  // successful action, in the same tick as that poll's setData -- not
+  // in the action's own `finally`. Clearing it in `finally` (the
+  // previous shape) let the button's disabled state flip back to
+  // false in whatever render cycle the action's own promise settled
+  // in, which isn't guaranteed to be the same render as the poll's
+  // setData landing: the "정답시도?"/"제출하기" button could briefly
+  // repaint as enabled before the server state it's gated on
+  // (roundStatus moving to CLAIMED, etc.) had actually arrived (R:
+  // 버튼이 기능 동작 전에 다시 활성화 색상으로 보임). Routing the clear
+  // through pollRef's own callback guarantees setSubmitting(false) is
+  // always batched with the very setData that reflects this action's
+  // own effect.
+  async function runActionThenPoll(request: () => Promise<Response>, errorFallback: string) {
     setSubmitting(true);
     setActionError(null);
     try {
-      const res = await fetch(`/room/${joinCode}/devils-plan/claim`, { method: "POST" });
+      const res = await request();
       const json = await res.json();
       if (!res.ok) {
-        setActionError(json.error ?? "요청에 실패했습니다");
+        setActionError(json.error ?? errorFallback);
+        setSubmitting(false);
         return;
       }
       await pollRef.current();
     } catch {
       setActionError("네트워크 오류가 발생했습니다");
-    } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleSubmit(cellIndices: number[]) {
-    setSubmitting(true);
-    setActionError(null);
-    try {
-      const res = await fetch(`/room/${joinCode}/devils-plan/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cellIndices }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setActionError(json.error ?? "제출에 실패했습니다");
-        return;
-      }
-      await pollRef.current();
-    } catch {
-      setActionError("네트워크 오류가 발생했습니다");
-    } finally {
-      setSubmitting(false);
-    }
+  function handleClaim() {
+    return runActionThenPoll(
+      () => fetch(`/room/${joinCode}/devils-plan/claim`, { method: "POST" }),
+      "요청에 실패했습니다",
+    );
+  }
+
+  function handleSubmit(cellIndices: number[]) {
+    return runActionThenPoll(
+      () =>
+        fetch(`/room/${joinCode}/devils-plan/submit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cellIndices }),
+        }),
+      "제출에 실패했습니다",
+    );
   }
 
   let content;

@@ -88,8 +88,11 @@ export async function GET(
   // everyone, so there's no reason to withhold it here (participants
   // read the presenter's screen just as much as their own, R: 참가자도
   // 진행자 화면을 본다 -- the two must show the same information).
+  // Most-recently-found first (R: 시도 목록/맞힌 정답은 최신이 위로 쌓여야
+  // 함, 다른 수학게임 모드와 동일 기준).
   const revealedCombos = (roundAnswers ?? [])
     .filter((a) => a.consumed_at)
+    .sort((a, b) => (b.consumed_at! > a.consumed_at! ? 1 : -1))
     .map((a) => ({
       displayExpression: a.display_expression,
       cellIndexOptions: a.cell_index_options,

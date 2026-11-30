@@ -50,7 +50,14 @@ export function BaseballParticipantClient({
         const res = await fetch(`/room/${joinCode}/baseball/state`);
         if (!res.ok) return;
         const json = (await res.json()) as BaseballStateResponse;
-        if (!cancelled) setData(json);
+        if (!cancelled) {
+          // Batched in the same tick as this poll's own state update
+          // (not a separate `finally` in the action handler) -- see
+          // runActionThenPoll's comment for why that matters. A no-op
+          // when nothing was submitting (every routine interval tick).
+          setData(json);
+          setSubmitting(false);
+        }
       } catch {
         // Transient network error — next poll tick will retry.
       }
@@ -72,6 +79,10 @@ export function BaseballParticipantClient({
     return () => clearInterval(interval);
   }, [joinCode]);
 
+  // submitting is cleared from inside poll() above (batched with that
+  // poll's own setData), not here in a `finally` -- see poll's comment.
+  // The error path clears it immediately since nothing changed server-
+  // side to wait for.
   async function handleSubmitGuess(guess: string) {
     setSubmitting(true);
     setActionError(null);
@@ -84,12 +95,12 @@ export function BaseballParticipantClient({
       const json = await res.json();
       if (!res.ok) {
         setActionError(json.error ?? "제출에 실패했습니다");
+        setSubmitting(false);
         return;
       }
       await pollRef.current();
     } catch {
       setActionError("네트워크 오류가 발생했습니다");
-    } finally {
       setSubmitting(false);
     }
   }

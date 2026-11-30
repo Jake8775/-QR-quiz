@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { JoinQr } from "../JoinQr";
 import { DevilsPlanProgressDashboard } from "./DevilsPlanProgressDashboard";
 import { DevilsPlanWinnerBoard } from "./DevilsPlanWinnerBoard";
@@ -58,7 +59,12 @@ export function DevilsPlanLobbyClient({
         const res = await fetch(`/api/admin/rooms/${roomId}/devils-plan/status`);
         if (!res.ok) return;
         const json = (await res.json()) as DevilsPlanStatusResponse;
-        if (!cancelled) setData(json);
+        if (!cancelled) {
+          // Batched with this poll's own setData -- see participant
+          // clients' identical pattern for why.
+          setData(json);
+          setSubmitting(false);
+        }
       } catch {
         // Transient network error — next poll tick will retry.
       }
@@ -81,12 +87,12 @@ export function DevilsPlanLobbyClient({
       const json = await res.json();
       if (!res.ok) {
         setActionError(json.error ?? "요청에 실패했습니다");
+        setSubmitting(false);
         return;
       }
       await pollRef.current();
     } catch {
       setActionError("네트워크 오류가 발생했습니다");
-    } finally {
       setSubmitting(false);
     }
   }
@@ -190,6 +196,12 @@ export function DevilsPlanLobbyClient({
           게임이 종료되었습니다
         </h2>
         <DevilsPlanWinnerBoard standings={data.finalStandings ?? []} />
+        <Link
+          href="/admin"
+          className="mt-8 rounded-md bg-zinc-900 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
+        >
+          방 목록으로 돌아가기
+        </Link>
       </div>
     );
   }

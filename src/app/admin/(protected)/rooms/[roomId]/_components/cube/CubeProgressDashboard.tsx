@@ -1,37 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { ProjectionGrid } from "@/components/cubeGame/ProjectionGrid";
 import { CubeHistoryTable, type CubeAttemptRow } from "@/components/cubeGame/CubeHistoryTable";
 
 type CubeMode = "MAX" | "MIN";
-
-// Read-only presenter view of the current round's three projections --
-// square grids, same visual language as the setup wizard's preview.
-function ProjectionGrid({ label, grid }: { label: string; grid: number[][] }) {
-  const n = grid.length;
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <p className="text-sm font-medium text-zinc-500">{label}</p>
-      <div
-        className="grid gap-1.5"
-        style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, width: `${n * 3}rem` }}
-      >
-        {grid.map((row, i) =>
-          row.map((cell, j) => (
-            <div
-              key={`${i}-${j}`}
-              className={`aspect-square rounded-sm border-2 ${
-                cell === 1
-                  ? "border-zinc-700 bg-zinc-700"
-                  : "border-zinc-200 bg-zinc-50"
-              }`}
-            />
-          )),
-        )}
-      </div>
-    </div>
-  );
-}
 
 // Progenitor pattern: DevilsPlanProgressDashboard. The presenter's live
 // progress screen is laid out in 2 columns (진행자는 항상 2열이 보기
@@ -74,6 +47,12 @@ export function CubeProgressDashboard({
   }
 
   const topStandings = standings.slice(0, 4);
+  const isLastRound = currentRoundIndex + 1 >= roundCount;
+  // Round is over (answer found, or presenter skipped) but hasn't
+  // actually moved to the next round_index yet -- the presenter must
+  // click once more (R: 진행자가 버튼 눌러야 다음문제로 넘어가거나 최종순위로
+  // 가거나 해야된다), same two-phase pattern as devils-plan.
+  const roundOver = roundStatus === "ROUND_FINISHED";
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4">
@@ -91,11 +70,15 @@ export function CubeProgressDashboard({
           <div className="flex flex-wrap justify-center gap-6">
             <ProjectionGrid label="앞에서 본 모습" grid={frontView} />
             <ProjectionGrid label="옆에서 본 모습" grid={sideView} />
-            <ProjectionGrid label="위에서 본 모습" grid={topView} />
+            <ProjectionGrid label="위에서 본 모습" grid={topView} hasHeightAxis={false} />
           </div>
 
           <p className="text-xl font-semibold text-zinc-900">
-            {roundStatus === "CLAIMED" ? `${holderNickname} 님 시도 중` : "시도 대기 중"}
+            {roundStatus === "CLAIMED"
+              ? `${holderNickname} 님 시도 중`
+              : roundOver
+                ? "라운드 종료"
+                : "시도 대기 중"}
           </p>
 
           {confirmingSkip ? (
@@ -124,6 +107,15 @@ export function CubeProgressDashboard({
                 </button>
               </div>
             </div>
+          ) : roundOver ? (
+            <button
+              type="button"
+              onClick={onForceNextRound}
+              disabled={submitting}
+              className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
+            >
+              {isLastRound ? "최종 순위 보기" : "다음 라운드로"}
+            </button>
           ) : (
             <button
               type="button"

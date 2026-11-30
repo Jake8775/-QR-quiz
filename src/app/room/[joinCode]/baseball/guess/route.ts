@@ -154,8 +154,15 @@ export async function POST(
   const nextTurnHolder = await nextSeatParticipantId(admin, runId, participant.id);
 
   if (isLastRound) {
+    // Mark ROUND_FINISHED but do NOT flip quiz_runs.status to FINISHED
+    // yet -- the presenter must click "최종 순위 보기" to actually get
+    // there (two-phase round end, same pattern as devils-plan/cube:
+    // R: 마지막 문제 맞추면 진행자가 순위보기 버튼 눌러야 순위를 봐야지).
+    // Only the LAST round gets this extra click; every earlier round
+    // still advances straight to the next one below, since baseball has
+    // no "unsolved answers to reveal" step worth pausing on mid-game.
     const finishResult = await casUpdateGameState(admin, runId, state.status_version, () => ({
-      round_status: "GAME_FINISHED",
+      round_status: "ROUND_FINISHED",
       current_turn_participant_id: null,
       turn_claimed_at: null,
       turn_expires_at: null,
@@ -163,10 +170,6 @@ export async function POST(
     if (!finishResult.ok) {
       return NextResponse.json({ error: "게임 종료 처리에 실패했습니다" }, { status: 500 });
     }
-    await admin
-      .from("quiz_runs")
-      .update({ status: "FINISHED", finished_at: new Date().toISOString() })
-      .eq("id", runId);
     return NextResponse.json({ ok: true, ...result, isWin: true, gameFinished: true });
   }
 

@@ -44,6 +44,15 @@ export function BaseballTurnBanner({
     );
   }
 
+  if (roundStatus === "ROUND_FINISHED") {
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <p className="text-lg font-semibold text-zinc-900">마지막 라운드 종료</p>
+        <p className="text-sm text-zinc-500">진행자가 순위를 보여주면 이어서 진행됩니다.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center gap-2">
       <p className="text-lg text-zinc-700">{currentTurnNickname ?? "대기 중"} 님 차례</p>

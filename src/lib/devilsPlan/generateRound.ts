@@ -100,34 +100,64 @@ function findTargetNumber(combos: Combo[]): number | null {
   return best;
 }
 
-// Combos sharing the same displayExpression (same 3 numbers + 2
-// operators, regardless of which cells happened to produce it) collapse
-// into a single AnswerCombo -- the de-dup rule confirmed with the user,
-// who explicitly rejected a narrower version of this fix that only
-// merged orderings sharing the same leading cell (e.g. "6+4-6" vs
-// "6-6+4"): "3+2+1"과 "1+2+3"도 같은 정답으로 봐야 한다 -- i.e. ANY
-// reordering of the same 3 physical cells that still evaluates to
-// target is the same answer, including orderings where a *different*
-// cell ends up in the leading slot.
-//
+// Canonical signature for Stage 2 below: the leading cell's own
+// operator is ALWAYS dropped/hidden from the display (buildExpression
+// never writes it), so for the purpose of recognizing "just reordered"
+// duplicates, the leading slot's real operator is irrelevant and is
+// normalized to a fixed "+" marker -- only its number matters. The two
+// non-leading slots keep their real stored operators (they ARE shown).
+// Sorting the three resulting tokens makes the signature independent of
+// which slot ended up leading. This is what catches the case the user
+// flagged that cell-index-based grouping structurally cannot: "2+6+1"
+// and "6+1+2" can come from two DIFFERENT physical "2" cells (one
+// stored as ×2, hidden because it's leading in the first; one stored as
+// +2, shown because it's non-leading in the second) -- different cell
+// indices, so Stage 1 (which only merges literally-the-same 3 cells)
+// never sees them as related, but they are the same answer by the
+// user's rule (순서만 바꿔서 같은 정답이 되는 경우는 복수정답 허용 안 함,
+// regardless of which physical cell happened to hold which number).
+function canonicalSignature(terms: Term[], cellIndices: [number, number, number]): string {
+  const [i, j, k] = cellIndices;
+  const tokens = [
+    `+${terms[i].number}`,
+    `${terms[j].operator}${terms[j].number}`,
+    `${terms[k].operator}${terms[k].number}`,
+  ];
+  return tokens.sort().join("|");
+}
+
 // Two-stage grouping:
 // Stage 1 -- physical cell-set normalization: group by the fully
-// sorted triple of cell indices (order-independent), not just a
-// partial key that kept one slot fixed. evaluateAllCombos iterates
-// (i,j,k) with i ascending, then j, then k, so for a given sorted
-// triple the first combo encountered that hits target is always the
-// same one for the same `terms` input -- that's used as the
-// representative expr, and every combo's cellIndices in the group
-// (every valid ordering of these 3 cells that hits target) is kept as
-// a cellIndexOption so the submit route still accepts any of them.
-// Stage 2 -- re-group stage 1's results by their representative
-// displayExpression, merging cellIndexOptions across different physical
-// cell-sets that happen to produce the same numbers/operators. This
-// stage already existed and is correct/kept as-is.
-function extractAnswerCombinations(combos: Combo[], target: number): AnswerCombo[] {
+// sorted triple of cell indices (order-independent). evaluateAllCombos
+// iterates (i,j,k) with i ascending, then j, then k, so for a given
+// sorted triple the first combo encountered that hits target is always
+// the same one for the same `terms` input -- that's used as the
+// representative expr/cellIndices, and every combo's cellIndices in
+// the group (every valid ordering of these exact 3 cells that hits
+// target) is kept as a cellIndexOption so the submit route still
+// accepts any of them. This step MUST run before Stage 2: computing a
+// canonical signature per-combo instead of per-group would wrongly
+// treat two leading-choice variants of the very same 3 physical cells
+// as different answers whenever their real (non-leading-dropped)
+// operators differ, since which operator gets hidden depends on which
+// cell is leading.
+// Stage 2 -- re-group stage 1's results by canonicalSignature (see
+// above) computed once from each group's single representative,
+// merging cellIndexOptions across different physical cell-sets that
+// are structurally the same reordered answer, regardless of whether
+// their display strings matched exactly.
+function extractAnswerCombinations(
+  terms: Term[],
+  combos: Combo[],
+  target: number,
+): AnswerCombo[] {
   const byPhysicalKey = new Map<
     string,
-    { representativeExpr: string; cellIndexOptions: [number, number, number][] }
+    {
+      representativeExpr: string;
+      representativeCellIndices: [number, number, number];
+      cellIndexOptions: [number, number, number][];
+    }
   >();
 
   for (const c of combos) {
@@ -138,6 +168,7 @@ function extractAnswerCombinations(combos: Combo[], target: number): AnswerCombo
     if (!existing) {
       byPhysicalKey.set(physicalKey, {
         representativeExpr: c.expr,
+        representativeCellIndices: c.cellIndices,
         cellIndexOptions: [c.cellIndices],
       });
       continue;
@@ -145,20 +176,21 @@ function extractAnswerCombinations(combos: Combo[], target: number): AnswerCombo
     existing.cellIndexOptions.push(c.cellIndices);
   }
 
-  const byExpr = new Map<string, [number, number, number][]>();
+  const bySignature = new Map<string, AnswerCombo>();
   for (const group of byPhysicalKey.values()) {
-    const existing = byExpr.get(group.representativeExpr);
+    const signature = canonicalSignature(terms, group.representativeCellIndices);
+    const existing = bySignature.get(signature);
     if (existing) {
-      existing.push(...group.cellIndexOptions);
+      existing.cellIndexOptions.push(...group.cellIndexOptions);
     } else {
-      byExpr.set(group.representativeExpr, [...group.cellIndexOptions]);
+      bySignature.set(signature, {
+        displayExpression: group.representativeExpr,
+        cellIndexOptions: [...group.cellIndexOptions],
+      });
     }
   }
 
-  return [...byExpr.entries()].map(([displayExpression, cellIndexOptions]) => ({
-    displayExpression,
-    cellIndexOptions,
-  }));
+  return [...bySignature.values()];
 }
 
 // Pure, DB-free computation -- generates 9 terms, evaluates all 504
@@ -174,7 +206,7 @@ export function generateValidRound(): GeneratedRound {
     const target = findTargetNumber(combos);
     if (target === null) continue;
 
-    const answerCombinations = extractAnswerCombinations(combos, target);
+    const answerCombinations = extractAnswerCombinations(terms, combos, target);
     if (answerCombinations.length === 0) continue;
 
     return { terms, targetNumber: target, answerCombinations };

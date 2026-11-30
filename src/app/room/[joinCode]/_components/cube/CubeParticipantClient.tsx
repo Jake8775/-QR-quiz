@@ -54,7 +54,14 @@ export function CubeParticipantClient({
         const res = await fetch(`/room/${joinCode}/cube/state`);
         if (!res.ok) return;
         const json = (await res.json()) as CubeStateResponse;
-        if (!cancelled) setData(json);
+        if (!cancelled) {
+          // Batched in the same tick as this poll's own state update
+          // (not a separate `finally` in the action handler) -- see
+          // runActionThenPoll's comment for why that matters. A no-op
+          // when nothing was submitting (every routine interval tick).
+          setData(json);
+          setSubmitting(false);
+        }
       } catch {
         // Transient network error — next poll tick will retry.
       }
@@ -76,6 +83,10 @@ export function CubeParticipantClient({
     return () => clearInterval(interval);
   }, [joinCode]);
 
+  // submitting is cleared from inside poll() above (batched with that
+  // poll's own setData), not here -- see poll's comment. The error
+  // paths clear it immediately since nothing changed server-side to
+  // wait for.
   async function handleClaim() {
     setSubmitting(true);
     setActionError(null);
@@ -84,12 +95,12 @@ export function CubeParticipantClient({
       const json = await res.json();
       if (!res.ok) {
         setActionError(json.error ?? "요청에 실패했습니다");
+        setSubmitting(false);
         return;
       }
       await pollRef.current();
     } catch {
       setActionError("네트워크 오류가 발생했습니다");
-    } finally {
       setSubmitting(false);
     }
   }
@@ -106,12 +117,12 @@ export function CubeParticipantClient({
       const json = await res.json();
       if (!res.ok) {
         setActionError(json.error ?? "제출에 실패했습니다");
+        setSubmitting(false);
         return;
       }
       await pollRef.current();
     } catch {
       setActionError("네트워크 오류가 발생했습니다");
-    } finally {
       setSubmitting(false);
     }
   }
@@ -156,6 +167,12 @@ export function CubeParticipantClient({
           sideView={data.sideView}
           topView={data.topView}
         />
+        {data.roundStatus === "ROUND_FINISHED" && (
+          <div className="flex flex-col items-center gap-1">
+            <p className="text-base font-semibold text-zinc-900">라운드 종료</p>
+            <p className="text-sm text-zinc-500">진행자가 다음으로 넘어가면 이어서 진행됩니다.</p>
+          </div>
+        )}
         {data.roundStatus === "CLAIMED" && (
           <CountdownTimer
             expiresAt={data.claimExpiresAt}

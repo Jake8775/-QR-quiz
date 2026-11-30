@@ -25,6 +25,7 @@ export function BaseballProgressDashboard({
   roundResults,
   participantCount,
   onForcePass,
+  onFinishGame,
   submitting,
 }: {
   currentRoundIndex: number;
@@ -37,6 +38,7 @@ export function BaseballProgressDashboard({
   roundResults: { roundIndex: number; winnerNickname: string | null }[];
   participantCount: number;
   onForcePass: () => void;
+  onFinishGame: () => void;
   submitting: boolean;
 }) {
   const [remaining, setRemaining] = useState<number | null>(() =>
@@ -73,6 +75,8 @@ export function BaseballProgressDashboard({
               <span className="ml-1 text-xl">초</span>
             </p>
           </>
+        ) : roundStatus === "ROUND_FINISHED" ? (
+          <p className="text-2xl font-semibold text-zinc-900">마지막 라운드 종료</p>
         ) : (
           <p className="text-2xl font-semibold text-zinc-900">
             {currentTurnNickname ?? "대기 중"} 님 차례
@@ -80,14 +84,25 @@ export function BaseballProgressDashboard({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onForcePass}
-        disabled={submitting || participantCount === 0}
-        className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50"
-      >
-        현재 차례 강제 패스
-      </button>
+      {roundStatus === "ROUND_FINISHED" ? (
+        <button
+          type="button"
+          onClick={onFinishGame}
+          disabled={submitting}
+          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
+        >
+          최종 순위 보기
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onForcePass}
+          disabled={submitting || participantCount === 0}
+          className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50"
+        >
+          현재 차례 강제 패스
+        </button>
+      )}
 
       <div className="mt-2 w-full max-w-3xl">
         <p className="mb-2 text-base font-medium text-zinc-500">시도 기록</p>

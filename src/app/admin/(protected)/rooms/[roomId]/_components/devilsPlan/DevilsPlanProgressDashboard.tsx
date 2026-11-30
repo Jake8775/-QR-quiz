@@ -147,17 +147,21 @@ export function DevilsPlanProgressDashboard({
             다음 문제로
           </button>
         )}
+
+        {/* Moved below the grid (was previously the first thing in the
+            right column) so the right column has more room for "맞힌
+            정답" before it overflows the screen (R: 맞힌정답이 많으면
+            진행자 화면을 넘어감 -- 실시간 순위를 3x3 아래로 옮기자). */}
+        <div className="w-full">
+          <p className="mb-2 text-base font-medium text-zinc-500">실시간 순위 (상위 4명)</p>
+          <DevilsPlanLiveLeaderboard standings={standings} large />
+        </div>
       </div>
 
       <div className="flex flex-col gap-4">
         <p className="text-base text-zinc-500">
           정답 {totalAnswerCount}개 중 {totalAnswerCount - remainingAnswerCount}개 발견
         </p>
-
-        <div>
-          <p className="mb-2 text-base font-medium text-zinc-500">실시간 순위 (상위 4명)</p>
-          <DevilsPlanLiveLeaderboard standings={standings} large />
-        </div>
 
         <div>
           <p className="mb-2 text-base font-medium text-zinc-500">맞힌 정답</p>

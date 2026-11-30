@@ -2,13 +2,18 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredAttempt } from "@/lib/cubeGame/resolveExpiredAttempt";
-import { advanceRound } from "@/lib/cubeGame/advanceRound";
+import { finishRound, advanceRound } from "@/lib/cubeGame/advanceRound";
 
-// Presenter-only: skip the current round even though the correct
-// answer hasn't been found yet. Whoever is mid-attempt when this fires
-// is NOT penalized -- their lock is just dropped, no cube_attempts row
-// is written for them. Same pattern as devils-plan's force-next-round;
-// the response never reveals correct_answer either.
+// Presenter-only, used for both halves of the two-click round-end flow
+// (same pattern as devils-plan's force-next-round):
+// - round still OPEN/CLAIMED: skip it even though the correct answer
+//   hasn't been found yet. Whoever is mid-attempt when this fires is
+//   NOT penalized -- their lock is just dropped, no cube_attempts row
+//   is written for them. This only marks the round ROUND_FINISHED
+//   (finishRound) -- does NOT move to the next round yet, and
+//   correct_answer is never revealed (R4 holds through round end too).
+// - round already ROUND_FINISHED: the presenter is now clicking
+//   "다음 라운드로" / "최종 순위 보기" -- actually advance (advanceRound).
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ roomId: string }> },
@@ -63,7 +68,10 @@ export async function POST(
     );
   }
 
-  const result = await advanceRound(admin, runId, state, settings.round_count);
+  const result =
+    state.round_status === "ROUND_FINISHED"
+      ? await advanceRound(admin, runId, state, settings.round_count)
+      : await finishRound(admin, runId, state);
   if (result.error) {
     return NextResponse.json({ error: result.error }, { status: 500 });
   }

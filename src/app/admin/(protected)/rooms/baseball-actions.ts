@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { baseballSetupSchema, type BaseballSetupInput } from "@/lib/validation/baseball";
+import {
+  baseballSetupSchema,
+  randomBaseballAnswer,
+  type BaseballSetupInput,
+} from "@/lib/validation/baseball";
 import { createRoomAndRun, type ActionResult } from "./room-creation";
 
 // MATH_GAME mode, baseball sub-game: like SOLO/GROUP, the quiz+room+run
@@ -59,13 +63,16 @@ export async function createBaseballRoomAction(
   // baseball_round_answers has zero RLS policies for any role -- the
   // owning presenter's own session can't write it either, so this must
   // go through the admin client (ownership was already proven by the
-  // RLS-gated quiz/room/run inserts above).
+  // RLS-gated quiz/room/run inserts above). A "random" round's answer
+  // is rolled right here, server-side, and immediately written to a
+  // zero-RLS table -- it never passes back through any response, so
+  // the presenter who chose "랜덤" genuinely cannot see it either.
   const admin = createAdminClient();
   const { error: answersError } = await admin.from("baseball_round_answers").insert(
-    roundAnswers.map((answer, roundIndex) => ({
+    roundAnswers.map((round, roundIndex) => ({
       run_id: run.id,
       round_index: roundIndex,
-      answer,
+      answer: round.mode === "random" ? randomBaseballAnswer(digitCount) : round.answer,
     })),
   );
   if (answersError) {
