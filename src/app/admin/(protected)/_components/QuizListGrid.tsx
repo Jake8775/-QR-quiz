@@ -13,16 +13,16 @@ const MODE_SECTIONS: { mode: QuizMode; title: string }[] = [
   { mode: "TEAM", title: "팀전" },
   { mode: "SOLO", title: "개인별 출제전" },
   { mode: "GROUP", title: "조별 출제전" },
+  { mode: "MATH_GAME", title: "수학게임" },
 ];
 
-// Two page-level columns, each holding two mode sections stacked: 개인전
-// + 팀전 (presenter-authored content) on the left, 개인별 출제전 + 조별
-// 출제전 (participant-authored content) on the right -- these two pairs
-// read as related to each other, so grouping them this way is more
-// legible than 4 same-width columns side by side.
+// Two page-level columns, each holding mode sections stacked: 개인전 +
+// 팀전 (presenter-authored content) on the left, 개인별 출제전 + 조별
+// 출제전 + 수학게임 (no standalone quiz-editor screen, same posture as
+// GROUP/SOLO -- see the mode===MATH_GAME branch below) on the right.
 const LAYOUT_COLUMNS: QuizMode[][] = [
   ["NORMAL", "TEAM"],
-  ["SOLO", "GROUP"],
+  ["SOLO", "GROUP", "MATH_GAME"],
 ];
 
 const BADGE_CLASS: Record<QuizMode, string> = {
@@ -30,6 +30,7 @@ const BADGE_CLASS: Record<QuizMode, string> = {
   TEAM: "bg-purple-100 text-purple-700",
   SOLO: "bg-amber-100 text-amber-700",
   GROUP: "bg-blue-100 text-blue-700",
+  MATH_GAME: "bg-green-100 text-green-700",
 };
 
 // Per-card badge text -- SOLO/GROUP's labels wrap onto a second line at
@@ -41,6 +42,7 @@ const BADGE_LABEL: Record<QuizMode, string> = {
   TEAM: "팀전",
   SOLO: "개인별\n출제전",
   GROUP: "조별\n출제전",
+  MATH_GAME: "수학\n게임",
 };
 
 // Two page-level columns (presenter-authored vs participant-authored
@@ -188,7 +190,7 @@ function ModeColumn({
                 </div>
               </div>
 
-              {mode === "GROUP" || mode === "SOLO" ? (
+              {mode === "GROUP" || mode === "SOLO" || mode === "MATH_GAME" ? (
                 <GroupModeQuizRowActions quizId={quiz.id} rooms={quiz.rooms} />
               ) : (
                 <QuizListActions

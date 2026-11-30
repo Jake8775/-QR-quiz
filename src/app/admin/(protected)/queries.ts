@@ -83,13 +83,14 @@ export async function loadQuizListForOwner(): Promise<QuizListItem[]> {
     };
   });
 
-  // GROUP/SOLO quizzes are created together with their one room (see
-  // createGroupModeRoomAction/createSoloModeRoomAction) -- there's no
-  // reuse concept for them (unlike NORMAL/TEAM), so once that room is
-  // filtered out above for having no activity, the quiz card itself is
-  // just an empty shell and gets dropped too.
+  // GROUP/SOLO/MATH_GAME quizzes are created together with their one
+  // room (see createGroupModeRoomAction/createSoloModeRoomAction/
+  // createBaseballRoomAction) -- there's no reuse concept for them
+  // (unlike NORMAL/TEAM), so once that room is filtered out above for
+  // having no activity, the quiz card itself is just an empty shell and
+  // gets dropped too.
   return items.filter((item) => {
-    if (item.mode === "GROUP" || item.mode === "SOLO") {
+    if (item.mode === "GROUP" || item.mode === "SOLO" || item.mode === "MATH_GAME") {
       return item.rooms.length > 0;
     }
     return true;

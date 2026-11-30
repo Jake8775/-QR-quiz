@@ -4,6 +4,7 @@ import { NicknameForm } from "./_components/NicknameForm";
 import { WaitingRoom } from "./_components/WaitingRoom";
 import { GroupJoinFlow } from "./_components/GroupJoinFlow";
 import { GroupWorkspace } from "./_components/GroupWorkspace";
+import { BaseballParticipantClient } from "./_components/baseball/BaseballParticipantClient";
 
 const PARTICIPANT_COOKIE = "qz_participant";
 
@@ -56,6 +57,15 @@ export default async function RoomPage({
       .maybeSingle();
 
     if (participant) {
+      if (quiz?.mode === "MATH_GAME") {
+        return (
+          <BaseballParticipantClient
+            joinCode={joinCode}
+            quizTitle={quizTitle}
+            nickname={participant.nickname}
+          />
+        );
+      }
       if (usesGroupJoinFlow && !participant.group_id) {
         return <GroupJoinFlow joinCode={joinCode} quizTitle={quizTitle} />;
       }

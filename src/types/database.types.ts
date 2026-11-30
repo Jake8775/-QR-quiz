@@ -5,8 +5,13 @@ export type QuizRunStatus =
   | "LEADERBOARD"
   | "FINISHED";
 
-export type QuizMode = "NORMAL" | "GROUP" | "TEAM" | "SOLO";
+export type QuizMode = "NORMAL" | "GROUP" | "TEAM" | "SOLO" | "MATH_GAME";
 export type GroupStatus = "DRAFTING" | "SUBMITTED" | "CONFIRMED";
+export type BaseballRoundStatus =
+  | "WAITING_TURN"
+  | "TURN_ACTIVE"
+  | "ROUND_FINISHED"
+  | "GAME_FINISHED";
 
 export interface Database {
   public: {
@@ -272,6 +277,7 @@ export interface Database {
           group_id: string | null;
           pin_attempt_count: number;
           pin_locked_until: string | null;
+          seat_number: number | null;
         };
         Insert: {
           id?: string;
@@ -284,6 +290,7 @@ export interface Database {
           group_id?: string | null;
           pin_attempt_count?: number;
           pin_locked_until?: string | null;
+          seat_number?: number | null;
         };
         Update: {
           id?: string;
@@ -296,6 +303,7 @@ export interface Database {
           group_id?: string | null;
           pin_attempt_count?: number;
           pin_locked_until?: string | null;
+          seat_number?: number | null;
         };
       };
       reactions: {
@@ -583,6 +591,143 @@ export interface Database {
           before_snapshot?: { questionText: string; options: { tempId: string; optionText: string }[]; correctOptionTempId: string };
           after_snapshot?: { questionText: string; options: { tempId: string; optionText: string }[]; correctOptionTempId: string };
           created_at?: string;
+        };
+      };
+      baseball_settings: {
+        Row: {
+          run_id: string;
+          digit_count: number;
+          round_count: number;
+          time_limit_seconds: number;
+          created_at: string;
+        };
+        Insert: {
+          run_id: string;
+          digit_count: number;
+          round_count: number;
+          time_limit_seconds?: number;
+          created_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          digit_count?: number;
+          round_count?: number;
+          time_limit_seconds?: number;
+          created_at?: string;
+        };
+      };
+      // Server-only, same isolation rationale as question_answer_keys above.
+      baseball_round_answers: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          answer: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          answer: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          answer?: string;
+        };
+      };
+      baseball_game_state: {
+        Row: {
+          run_id: string;
+          current_round_index: number;
+          round_status: BaseballRoundStatus;
+          current_turn_participant_id: string | null;
+          turn_claimed_at: string | null;
+          turn_expires_at: string | null;
+          status_version: number;
+          updated_at: string;
+        };
+        Insert: {
+          run_id: string;
+          current_round_index?: number;
+          round_status?: BaseballRoundStatus;
+          current_turn_participant_id?: string | null;
+          turn_claimed_at?: string | null;
+          turn_expires_at?: string | null;
+          status_version?: number;
+          updated_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          current_round_index?: number;
+          round_status?: BaseballRoundStatus;
+          current_turn_participant_id?: string | null;
+          turn_claimed_at?: string | null;
+          turn_expires_at?: string | null;
+          status_version?: number;
+          updated_at?: string;
+        };
+      };
+      baseball_guesses: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          guess: string | null;
+          strikes: number;
+          balls: number;
+          outs: number;
+          is_timeout: boolean;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          guess?: string | null;
+          strikes?: number;
+          balls?: number;
+          outs?: number;
+          is_timeout?: boolean;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          participant_id?: string;
+          guess?: string | null;
+          strikes?: number;
+          balls?: number;
+          outs?: number;
+          is_timeout?: boolean;
+          submitted_at?: string;
+        };
+      };
+      baseball_round_results: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          winner_participant_id: string | null;
+          finished_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          winner_participant_id?: string | null;
+          finished_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          winner_participant_id?: string | null;
+          finished_at?: string;
         };
       };
     };

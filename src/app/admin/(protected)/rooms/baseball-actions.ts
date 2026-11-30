@@ -1,0 +1,86 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { baseballSetupSchema, type BaseballSetupInput } from "@/lib/validation/baseball";
+import { createRoomAndRun, type ActionResult } from "./room-creation";
+
+// MATH_GAME mode, baseball sub-game: like SOLO/GROUP, the quiz+room+run
+// are created together with the mode's own settings, but unlike SOLO/
+// GROUP there's no participant-authored content -- every round's answer
+// is entered by the presenter up front (R6, confirmed with the user),
+// so this action also seeds baseball_round_answers and the initial
+// baseball_game_state row.
+export async function createBaseballRoomAction(
+  input: BaseballSetupInput,
+): Promise<ActionResult<{ roomId: string }>> {
+  const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  const user = userData.user;
+  if (!user) {
+    return { success: false, error: "로그인이 필요합니다" };
+  }
+
+  const parsed = baseballSetupSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? "입력값이 올바르지 않습니다",
+    };
+  }
+  const { topic, digitCount, timeLimitSeconds, roundAnswers } = parsed.data;
+
+  const { data: quiz, error: quizError } = await supabase
+    .from("quizzes")
+    .insert({ owner_id: user.id, title: topic, mode: "MATH_GAME" })
+    .select("id")
+    .single();
+  if (quizError || !quiz) {
+    return { success: false, error: "수학게임 퀴즈 생성에 실패했습니다" };
+  }
+
+  const created = await createRoomAndRun(supabase, { ownerId: user.id, quizId: quiz.id });
+  if ("error" in created) {
+    return { success: false, error: created.error };
+  }
+  const { room, run } = created;
+
+  const { error: settingsError } = await supabase.from("baseball_settings").insert({
+    run_id: run.id,
+    digit_count: digitCount,
+    round_count: roundAnswers.length,
+    time_limit_seconds: timeLimitSeconds,
+  });
+  if (settingsError) {
+    return { success: false, error: "야구게임 설정 저장에 실패했습니다" };
+  }
+
+  // baseball_round_answers has zero RLS policies for any role -- the
+  // owning presenter's own session can't write it either, so this must
+  // go through the admin client (ownership was already proven by the
+  // RLS-gated quiz/room/run inserts above).
+  const admin = createAdminClient();
+  const { error: answersError } = await admin.from("baseball_round_answers").insert(
+    roundAnswers.map((answer, roundIndex) => ({
+      run_id: run.id,
+      round_index: roundIndex,
+      answer,
+    })),
+  );
+  if (answersError) {
+    return { success: false, error: "라운드 정답 저장에 실패했습니다" };
+  }
+
+  const { error: stateError } = await admin.from("baseball_game_state").insert({
+    run_id: run.id,
+    current_round_index: 0,
+    round_status: "WAITING_TURN",
+  });
+  if (stateError) {
+    return { success: false, error: "게임 상태 생성에 실패했습니다" };
+  }
+
+  revalidatePath("/admin");
+  return { success: true, roomId: room.id };
+}

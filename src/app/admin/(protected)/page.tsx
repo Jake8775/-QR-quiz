@@ -66,6 +66,12 @@ export default async function AdminHomePage() {
           >
             조별 출제전
           </Link>
+          <Link
+            href="/admin/rooms/new-math-game"
+            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
+          >
+            수학게임
+          </Link>
         </div>
       </div>
 

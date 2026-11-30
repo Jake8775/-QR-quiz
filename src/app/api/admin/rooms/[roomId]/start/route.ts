@@ -7,6 +7,7 @@ import {
   startSoloModeRun,
   snapshotGroupMembership,
 } from "@/lib/groupMode/startRun";
+import { startBaseballRun } from "@/lib/baseballGame/startRun";
 
 export async function POST(
   _request: Request,
@@ -55,6 +56,13 @@ export async function POST(
   }
   if (quiz?.mode === "SOLO") {
     const result = await startSoloModeRun(supabase, run.id);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ ok: true });
+  }
+  if (quiz?.mode === "MATH_GAME") {
+    const result = await startBaseballRun(supabase, run.id);
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
