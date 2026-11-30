@@ -1,25 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DevilsPlanGrid } from "./DevilsPlanGrid";
 
 type Term = { operator: "+" | "-" | "*" | "/"; number: number };
 type RoundStatus = "OPEN" | "CLAIMED" | "ROUND_FINISHED" | "GAME_FINISHED";
 
-function computeRemaining(expiresAt: string): number {
-  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000));
-}
-
 // First-come-first-served, unlike baseball's seat-rotation banner: the
 // grid is always visible (read-only when not holding the lock), and
 // "정답시도?" is enabled whenever round_status is OPEN regardless of
 // who's asking -- the claim request itself is what decides who wins
-// the race.
+// the race. The big countdown itself lives at the top of
+// DevilsPlanParticipantClient (CountdownTimer, visible to everyone),
+// not in this banner.
 export function DevilsPlanAttemptBanner({
   isMyTurn,
   holderNickname,
   roundStatus,
-  claimExpiresAt,
   terms,
   revealedCombos,
   onClaim,
@@ -30,7 +27,6 @@ export function DevilsPlanAttemptBanner({
   isMyTurn: boolean;
   holderNickname: string | null;
   roundStatus: RoundStatus;
-  claimExpiresAt: string | null;
   terms: Term[];
   revealedCombos: { cellIndexOptions: number[][] }[];
   onClaim: () => void;
@@ -39,15 +35,6 @@ export function DevilsPlanAttemptBanner({
   error: string | null;
 }) {
   const [selectedCells, setSelectedCells] = useState<number[]>([]);
-  const [remaining, setRemaining] = useState<number | null>(() =>
-    claimExpiresAt ? computeRemaining(claimExpiresAt) : null,
-  );
-
-  useEffect(() => {
-    if (!claimExpiresAt) return;
-    const interval = setInterval(() => setRemaining(computeRemaining(claimExpiresAt)), 500);
-    return () => clearInterval(interval);
-  }, [claimExpiresAt]);
 
   const revealedCellSets = revealedCombos.flatMap((c) => c.cellIndexOptions);
 
@@ -79,9 +66,6 @@ export function DevilsPlanAttemptBanner({
 
       {isMyTurn && roundStatus === "CLAIMED" ? (
         <div className="flex w-full flex-col items-center gap-2">
-          <p className="text-sm text-zinc-500">
-            남은 시간 <span className="font-semibold text-zinc-900">{remaining}초</span>
-          </p>
           <div className="flex gap-2">
             <button
               type="button"
@@ -104,7 +88,6 @@ export function DevilsPlanAttemptBanner({
       ) : roundStatus === "CLAIMED" ? (
         <div className="flex flex-col items-center gap-1">
           <p className="text-sm text-zinc-700">{holderNickname ?? "다른 참가자"}님 시도 중</p>
-          {remaining !== null && <p className="text-xs text-zinc-400">남은 시간 {remaining}초</p>}
         </div>
       ) : (
         <button

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
+import { CountdownTimer } from "@/components/CountdownTimer";
 import { BaseballHistoryTable, type BaseballGuessRow } from "@/components/baseball/BaseballHistoryTable";
 import { BaseballTurnBanner } from "./BaseballTurnBanner";
 import { BaseballWinnerBanner } from "./BaseballWinnerBanner";
@@ -18,6 +19,7 @@ type BaseballStateResponse = {
   currentTurnNickname: string | null;
   roundStatus: RoundStatus;
   turnExpiresAt: string | null;
+  timeLimitSeconds: number;
   digitCount: number;
   currentRoundIndex: number;
   roundCount: number;
@@ -109,12 +111,17 @@ export function BaseballParticipantClient({
         <p className="text-center text-sm text-zinc-500">
           라운드 {data.currentRoundIndex + 1} / {data.roundCount}
         </p>
+        {data.roundStatus === "TURN_ACTIVE" && (
+          <CountdownTimer
+            expiresAt={data.turnExpiresAt}
+            timeLimitSeconds={data.timeLimitSeconds}
+          />
+        )}
         <BaseballTurnBanner
           key={`${data.currentRoundIndex}-${data.currentTurnNickname}-${data.roundStatus}`}
           isMyTurn={data.isMyTurn}
           currentTurnNickname={data.currentTurnNickname}
           roundStatus={data.roundStatus}
-          turnExpiresAt={data.turnExpiresAt}
           digitCount={data.digitCount}
           onSubmitGuess={handleSubmitGuess}
           submitting={submitting}

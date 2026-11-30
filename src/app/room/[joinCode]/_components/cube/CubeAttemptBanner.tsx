@@ -1,22 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type RoundStatus = "OPEN" | "CLAIMED" | "ROUND_FINISHED" | "GAME_FINISHED";
-
-function computeRemaining(expiresAt: string): number {
-  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000));
-}
 
 // First-come-first-served, same "claim" button semantics as
 // DevilsPlanAttemptBanner, but the attempt itself is a number
 // input/keypad rather than a 3-cell grid pick -- a cube round only
-// ever asks for a single integer guess.
+// ever asks for a single integer guess. The big countdown itself lives
+// at the top of CubeParticipantClient (CountdownTimer, visible to
+// everyone), not in this banner.
 export function CubeAttemptBanner({
   isMyTurn,
   holderNickname,
   roundStatus,
-  claimExpiresAt,
   onClaim,
   onSubmit,
   submitting,
@@ -25,22 +22,12 @@ export function CubeAttemptBanner({
   isMyTurn: boolean;
   holderNickname: string | null;
   roundStatus: RoundStatus;
-  claimExpiresAt: string | null;
   onClaim: () => void;
   onSubmit: (value: number) => void;
   submitting: boolean;
   error: string | null;
 }) {
   const [inputValue, setInputValue] = useState("");
-  const [remaining, setRemaining] = useState<number | null>(() =>
-    claimExpiresAt ? computeRemaining(claimExpiresAt) : null,
-  );
-
-  useEffect(() => {
-    if (!claimExpiresAt) return;
-    const interval = setInterval(() => setRemaining(computeRemaining(claimExpiresAt)), 500);
-    return () => clearInterval(interval);
-  }, [claimExpiresAt]);
 
   const parsedValue = inputValue.trim() === "" ? null : Number(inputValue);
   const canSubmit =
@@ -53,9 +40,6 @@ export function CubeAttemptBanner({
   if (isMyTurn && roundStatus === "CLAIMED") {
     return (
       <div className="flex w-full flex-col items-center gap-3">
-        <p className="text-sm text-zinc-500">
-          남은 시간 <span className="font-semibold text-zinc-900">{remaining}초</span>
-        </p>
         <input
           type="number"
           inputMode="numeric"
@@ -87,7 +71,6 @@ export function CubeAttemptBanner({
     return (
       <div className="flex flex-col items-center gap-1">
         <p className="text-sm text-zinc-700">{holderNickname ?? "다른 참가자"}님 시도 중</p>
-        {remaining !== null && <p className="text-xs text-zinc-400">남은 시간 {remaining}초</p>}
         {error && <p className="text-center text-sm text-red-600">{error}</p>}
       </div>
     );

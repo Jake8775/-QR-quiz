@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
+import { CountdownTimer } from "@/components/CountdownTimer";
 import {
   DevilsPlanHistoryTable,
   type DevilsPlanAttemptRow,
@@ -24,6 +25,7 @@ type DevilsPlanStateResponse = {
   holderNickname: string | null;
   roundStatus: RoundStatus;
   claimExpiresAt: string | null;
+  timeLimitSeconds: number;
   currentRoundIndex: number;
   roundCount: number;
   terms: Term[] | null;
@@ -148,12 +150,17 @@ export function DevilsPlanParticipantClient({
           </p>
         </div>
         {data.standings && <DevilsPlanLiveLeaderboard standings={data.standings} />}
+        {data.roundStatus === "CLAIMED" && (
+          <CountdownTimer
+            expiresAt={data.claimExpiresAt}
+            timeLimitSeconds={data.timeLimitSeconds}
+          />
+        )}
         <DevilsPlanAttemptBanner
           key={`${data.currentRoundIndex}-${data.holderNickname}-${data.roundStatus}`}
           isMyTurn={data.isMyTurn}
           holderNickname={data.holderNickname}
           roundStatus={data.roundStatus}
-          claimExpiresAt={data.claimExpiresAt}
           terms={data.terms}
           revealedCombos={data.revealedCombos}
           onClaim={handleClaim}

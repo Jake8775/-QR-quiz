@@ -122,6 +122,7 @@ export async function GET(
       : null,
     roundStatus: state?.round_status ?? "ROUND_FINISHED",
     turnExpiresAt: state?.turn_expires_at ?? null,
+    timeLimitSeconds: settings.time_limit_seconds,
     digitCount: settings.digit_count,
     currentRoundIndex: state?.current_round_index ?? 0,
     roundCount: settings.round_count,

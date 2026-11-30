@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
+import { CountdownTimer } from "@/components/CountdownTimer";
 import { CubeHistoryTable, type CubeAttemptRow } from "@/components/cubeGame/CubeHistoryTable";
 import { CubeAttemptBanner } from "./CubeAttemptBanner";
 import { CubeProjectionView } from "./CubeProjectionView";
@@ -20,6 +21,7 @@ type CubeStateResponse = {
   holderNickname: string | null;
   roundStatus: RoundStatus;
   claimExpiresAt: string | null;
+  timeLimitSeconds: number;
   currentRoundIndex: number;
   roundCount: number;
   mode: CubeMode | null;
@@ -141,12 +143,17 @@ export function CubeParticipantClient({
           sideView={data.sideView}
           topView={data.topView}
         />
+        {data.roundStatus === "CLAIMED" && (
+          <CountdownTimer
+            expiresAt={data.claimExpiresAt}
+            timeLimitSeconds={data.timeLimitSeconds}
+          />
+        )}
         <CubeAttemptBanner
           key={`${data.currentRoundIndex}-${data.holderNickname}-${data.roundStatus}`}
           isMyTurn={data.isMyTurn}
           holderNickname={data.holderNickname}
           roundStatus={data.roundStatus}
-          claimExpiresAt={data.claimExpiresAt}
           onClaim={handleClaim}
           onSubmit={handleSubmit}
           submitting={submitting}
