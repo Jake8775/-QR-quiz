@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nextSeatParticipantId } from "@/lib/baseballGame/turnOrder";
+import { buildActiveTurnFields } from "@/lib/baseballGame/turnAssignment";
 
 // Unlike group mode's lock force-release (pre-game-start only), this
-// must work mid-game: if the current turn holder never presses
-// "정답시도?" at all, the 10s timer never starts and resolveExpiredTurn
-// has nothing to resolve -- a stuck seat only clears via the presenter
-// explicitly skipping it (see the plan's §0.5 note).
+// must work mid-game: even though every turn starts TURN_ACTIVE with
+// its own deadline now, that deadline is still a few seconds away at
+// worst, and the presenter may want to skip a stuck/offline seat
+// sooner than that (see the plan's §0.5 note).
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ roomId: string }> },
@@ -61,6 +62,15 @@ export async function POST(
 
   const admin = createAdminClient();
 
+  const { data: settings } = await admin
+    .from("baseball_settings")
+    .select("time_limit_seconds")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (!settings) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+
   await admin.from("baseball_guesses").insert({
     run_id: runId,
     round_index: state.current_round_index,
@@ -77,10 +87,7 @@ export async function POST(
   const { data: updated, error: updateError } = await admin
     .from("baseball_game_state")
     .update({
-      round_status: "WAITING_TURN",
-      current_turn_participant_id: nextId,
-      turn_claimed_at: null,
-      turn_expires_at: null,
+      ...buildActiveTurnFields(nextId, settings.time_limit_seconds),
       status_version: state.status_version + 1,
       updated_at: new Date().toISOString(),
     })

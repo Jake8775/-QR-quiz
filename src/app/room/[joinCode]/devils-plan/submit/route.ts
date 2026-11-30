@@ -108,23 +108,48 @@ export async function POST(
 
   const expr = buildExpression(round.terms, cellIndices);
 
-  // CAS consumption: this UPDATE's success/failure IS the correct/wrong
-  // decision. Postgres serializes concurrent UPDATEs on the same row,
-  // so if two participants submit the same expression at the same
-  // instant, exactly one of these succeeds -- the other sees 0 rows
-  // affected and is scored WRONG, covering both "never a valid answer"
-  // and "someone else just consumed it" (R8, confirmed with the user:
-  // re-submitting an already-revealed combo scores as wrong) with the
-  // same code path.
-  const { data: consumedRow } = await admin
+  // Match by the submitted cell order's membership in cellIndexOptions,
+  // not by a display_expression string match: after generateRound's
+  // physical-cell-set dedup, one AnswerCombo row's display_expression
+  // is only one of (possibly) two valid click orders for the same 3
+  // physical cells (e.g. the stored row might be "6+4-6" while clicking
+  // j/k in the opposite order produces "6-6+4") -- both orders must
+  // still resolve to that same row. cellIndexOptions carries every
+  // valid order, so look the row up by cellIndices membership there,
+  // then CAS-consume it by id.
+  const { data: candidateRows } = await admin
     .from("devils_plan_round_answers")
-    .update({ consumed_at: new Date().toISOString(), consumed_by_participant_id: participant.id })
+    .select("id, cell_index_options")
     .eq("run_id", runId)
     .eq("round_index", state.current_round_index)
-    .eq("display_expression", expr)
-    .is("consumed_at", null)
-    .select("id")
-    .maybeSingle();
+    .is("consumed_at", null);
+
+  const matchedRow = (candidateRows ?? []).find((row) =>
+    row.cell_index_options.some(
+      (option: number[]) =>
+        option.length === 3 && option.every((n: number, idx: number) => n === cellIndices[idx]),
+    ),
+  );
+
+  // CAS consumption: this UPDATE's success/failure IS the correct/wrong
+  // decision. Postgres serializes concurrent UPDATEs on the same row,
+  // so if two participants submit a cell order matching the same row at
+  // the same instant, exactly one of these succeeds -- the other sees 0
+  // rows affected and is scored WRONG, covering both "never a valid
+  // answer" and "someone else just consumed it" (R8, confirmed with the
+  // user: re-submitting an already-revealed combo scores as wrong) with
+  // the same code path.
+  let consumedRow: { id: string } | null = null;
+  if (matchedRow) {
+    const { data } = await admin
+      .from("devils_plan_round_answers")
+      .update({ consumed_at: new Date().toISOString(), consumed_by_participant_id: participant.id })
+      .eq("id", matchedRow.id)
+      .is("consumed_at", null)
+      .select("id")
+      .maybeSingle();
+    consumedRow = data ?? null;
+  }
 
   const isCorrect = !!consumedRow;
   const pointsDelta = isCorrect ? settings.correct_points : settings.wrong_points;

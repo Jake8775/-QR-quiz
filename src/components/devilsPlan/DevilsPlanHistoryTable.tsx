@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDisplayExpression } from "@/lib/devilsPlan/format";
+
 export type DevilsPlanAttemptRow = {
   roundIndex: number;
   nickname: string;
@@ -35,14 +37,16 @@ export function DevilsPlanHistoryTable({ rows }: { rows: DevilsPlanAttemptRow[] 
         .map((row, i) => (
           <div
             key={i}
-            className="flex items-center justify-between gap-2 rounded-md bg-zinc-50 px-3 py-2 text-sm"
+            className="flex items-center justify-between gap-2 rounded-md bg-zinc-50 px-3 py-2 text-base"
           >
             <span className="shrink-0 text-zinc-400">R{row.roundIndex + 1}</span>
             <span className="flex-1 truncate font-medium text-zinc-700">{row.nickname}</span>
             {row.result === "TIMEOUT" ? (
               <span className={`font-medium ${RESULT_CLASS.TIMEOUT}`}>시간 초과</span>
             ) : (
-              <span className="tracking-wide text-zinc-500">{row.displayExpression}</span>
+              <span className="tracking-wide text-zinc-500">
+                {formatDisplayExpression(row.displayExpression)}
+              </span>
             )}
             <span className={`shrink-0 font-semibold ${RESULT_CLASS[row.result]}`}>
               {RESULT_LABEL[row.result]} {row.pointsDelta > 0 ? "+" : ""}

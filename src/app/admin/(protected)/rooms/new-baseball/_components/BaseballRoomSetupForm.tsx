@@ -16,9 +16,9 @@ import { createBaseballRoomAction } from "../../baseball-actions";
 export function BaseballRoomSetupForm() {
   const router = useRouter();
   const [topic, setTopic] = useState("");
-  const [digitCount, setDigitCount] = useState(4);
-  const [timeLimitSeconds, setTimeLimitSeconds] = useState(10);
-  const [roundAnswers, setRoundAnswers] = useState<string[]>(["", "", ""]);
+  const [digitCount, setDigitCount] = useState(3);
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(30);
+  const [roundAnswers, setRoundAnswers] = useState<string[]>([""]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 

@@ -72,24 +72,32 @@ export async function GET(
 
   const { data: roundAnswers } = await admin
     .from("devils_plan_round_answers")
-    .select("display_expression, cell_index_options, consumed_at")
+    .select("display_expression, cell_index_options, consumed_at, consumed_by_participant_id")
     .eq("run_id", runId)
     .eq("round_index", currentRoundIndex);
-
-  const totalAnswerCount = roundAnswers?.length ?? 0;
-  const revealedCombos = (roundAnswers ?? [])
-    .filter((a) => a.consumed_at)
-    .map((a) => ({
-      displayExpression: a.display_expression,
-      cellIndexOptions: a.cell_index_options,
-    }));
-  const remainingAnswerCount = totalAnswerCount - revealedCombos.length;
 
   const { data: participants } = await admin
     .from("participants")
     .select("id, nickname")
     .eq("run_id", runId);
   const nicknameById = new Map((participants ?? []).map((p) => [p.id, p.nickname]));
+
+  const totalAnswerCount = roundAnswers?.length ?? 0;
+  // foundByNickname is public once a combo is revealed -- the presenter
+  // dashboard already shows it and the standings list already names
+  // everyone, so there's no reason to withhold it here (participants
+  // read the presenter's screen just as much as their own, R: 참가자도
+  // 진행자 화면을 본다 -- the two must show the same information).
+  const revealedCombos = (roundAnswers ?? [])
+    .filter((a) => a.consumed_at)
+    .map((a) => ({
+      displayExpression: a.display_expression,
+      cellIndexOptions: a.cell_index_options,
+      foundByNickname: a.consumed_by_participant_id
+        ? nicknameById.get(a.consumed_by_participant_id) ?? null
+        : null,
+    }));
+  const remainingAnswerCount = totalAnswerCount - revealedCombos.length;
 
   const { data: attempts } = await admin
     .from("devils_plan_attempts")
@@ -105,10 +113,13 @@ export async function GET(
     pointsDelta: a.points_delta,
   }));
 
-  let finalStandings: { participantId: string; nickname: string; totalPoints: number }[] | undefined;
-  if (state?.round_status === "GAME_FINISHED") {
-    finalStandings = await buildDevilsPlanStandings(admin, runId, participants ?? []);
-  }
+  // standings is computed every poll (not just at GAME_FINISHED) so the
+  // in-progress live leaderboard (top 4) can render during
+  // QUESTION_OPEN too -- finalStandings below stays the GAME_FINISHED-only
+  // field the winner banner already relies on.
+  const standings = await buildDevilsPlanStandings(admin, runId, participants ?? []);
+  const finalStandings =
+    state?.round_status === "GAME_FINISHED" ? standings : undefined;
 
   return NextResponse.json({
     status: run.status,
@@ -127,6 +138,7 @@ export async function GET(
     remainingAnswerCount,
     revealedCombos,
     attemptHistory,
+    standings,
     finalStandings,
   });
 }

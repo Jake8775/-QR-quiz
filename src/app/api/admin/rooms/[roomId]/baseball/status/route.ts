@@ -129,7 +129,7 @@ export async function GET(
     },
     participants: participantPayload,
     currentRoundIndex: state?.current_round_index ?? 0,
-    roundStatus: state?.round_status ?? "WAITING_TURN",
+    roundStatus: state?.round_status ?? "ROUND_FINISHED",
     currentTurnParticipantId: state?.current_turn_participant_id ?? null,
     currentTurnNickname: state?.current_turn_participant_id
       ? nicknameById.get(state.current_turn_participant_id) ?? null

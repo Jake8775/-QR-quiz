@@ -6,6 +6,8 @@ import {
   DevilsPlanHistoryTable,
   type DevilsPlanAttemptRow,
 } from "@/components/devilsPlan/DevilsPlanHistoryTable";
+import { DevilsPlanLiveLeaderboard } from "@/components/devilsPlan/DevilsPlanLiveLeaderboard";
+import { DevilsPlanRevealedAnswersList } from "@/components/devilsPlan/DevilsPlanRevealedAnswersList";
 import { DevilsPlanAttemptBanner } from "./DevilsPlanAttemptBanner";
 import { DevilsPlanWinnerBanner } from "./DevilsPlanWinnerBanner";
 
@@ -28,8 +30,13 @@ type DevilsPlanStateResponse = {
   targetNumber: number | null;
   totalAnswerCount: number;
   remainingAnswerCount: number;
-  revealedCombos: { displayExpression: string; cellIndexOptions: number[][] }[];
+  revealedCombos: {
+    displayExpression: string;
+    cellIndexOptions: number[][];
+    foundByNickname: string | null;
+  }[];
   attemptHistory: DevilsPlanAttemptRow[];
+  standings?: { participantId: string; nickname: string; totalPoints: number }[];
   finalStandings?: { nickname: string; totalPoints: number }[];
 };
 
@@ -140,6 +147,7 @@ export function DevilsPlanParticipantClient({
             정답 {data.totalAnswerCount}개 중 {data.remainingAnswerCount}개 남음
           </p>
         </div>
+        {data.standings && <DevilsPlanLiveLeaderboard standings={data.standings} />}
         <DevilsPlanAttemptBanner
           key={`${data.currentRoundIndex}-${data.holderNickname}-${data.roundStatus}`}
           isMyTurn={data.isMyTurn}
@@ -153,6 +161,15 @@ export function DevilsPlanParticipantClient({
           submitting={submitting}
           error={actionError}
         />
+        {data.targetNumber !== null && (
+          <div>
+            <p className="mb-2 text-sm font-medium text-zinc-500">맞힌 정답</p>
+            <DevilsPlanRevealedAnswersList
+              targetNumber={data.targetNumber}
+              revealedCombos={data.revealedCombos}
+            />
+          </div>
+        )}
         <div>
           <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
           <DevilsPlanHistoryTable rows={data.attemptHistory} />

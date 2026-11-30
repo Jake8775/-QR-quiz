@@ -22,10 +22,10 @@ export function DevilsPlanRoomSetupForm() {
   const [step, setStep] = useState<Step>("SETTINGS");
 
   const [topic, setTopic] = useState("");
-  const [roundCount, setRoundCount] = useState(3);
-  const [timeLimitSeconds, setTimeLimitSeconds] = useState(20);
-  const [correctPoints, setCorrectPoints] = useState(10);
-  const [wrongPoints, setWrongPoints] = useState(5);
+  const [roundCount, setRoundCount] = useState(1);
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(10);
+  const [correctPoints, setCorrectPoints] = useState(100);
+  const [wrongPoints, setWrongPoints] = useState(50);
 
   const [confirmedRounds, setConfirmedRounds] = useState<GeneratedRound[]>([]);
   const [draftRound, setDraftRound] = useState<GeneratedRound | null>(null);

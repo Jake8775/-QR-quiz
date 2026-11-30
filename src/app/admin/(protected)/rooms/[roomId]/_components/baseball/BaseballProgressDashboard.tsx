@@ -31,7 +31,7 @@ export function BaseballProgressDashboard({
   roundCount: number;
   timeLimitSeconds: number;
   currentTurnNickname: string | null;
-  roundStatus: "WAITING_TURN" | "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
+  roundStatus: "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
   turnExpiresAt: string | null;
   guessHistory: BaseballGuessRow[];
   roundResults: { roundIndex: number; winnerNickname: string | null }[];
@@ -89,9 +89,9 @@ export function BaseballProgressDashboard({
         현재 차례 강제 패스
       </button>
 
-      <div className="w-full max-w-lg">
+      <div className="w-full max-w-3xl">
         <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
-        <BaseballHistoryTable rows={guessHistory} />
+        <BaseballHistoryTable rows={guessHistory} allowMultiColumn />
       </div>
     </div>
   );

@@ -103,17 +103,61 @@ function findTargetNumber(combos: Combo[]): number | null {
 // Combos sharing the same displayExpression (same 3 numbers + 2
 // operators, regardless of which cells happened to produce it) collapse
 // into a single AnswerCombo -- the de-dup rule confirmed with the user.
+//
+// Two-stage grouping:
+// Stage 1 -- physical cell-set normalization: for a fixed leading cell
+// i, swapping the j/k slots (j<->k) picks the same 3 physical cells but
+// can produce two different expr strings (e.g. "6+4-6" vs "6-6+4") that
+// both happen to equal target. Group by physicalKey = `${i}:${min(j,k)}:${max(j,k)}`
+// so those collapse into one entry; j<k is preferred as the
+// representative expr when both orders are present (otherwise whichever
+// single order exists is used), and cellIndices from every combo in the
+// group are kept as cellIndexOptions.
+// Stage 2 -- re-group stage 1's results by their representative
+// displayExpression, merging cellIndexOptions across different physical
+// cell-sets that happen to produce the same numbers/operators. This
+// stage already existed and is correct/kept as-is.
 function extractAnswerCombinations(combos: Combo[], target: number): AnswerCombo[] {
-  const byExpr = new Map<string, [number, number, number][]>();
+  type PhysicalGroup = {
+    representativeExpr: string;
+    hasJLessK: boolean;
+    cellIndexOptions: [number, number, number][];
+  };
+  const byPhysicalKey = new Map<string, PhysicalGroup>();
+
   for (const c of combos) {
     if (c.value !== target) continue;
-    const existing = byExpr.get(c.expr);
-    if (existing) {
-      existing.push(c.cellIndices);
-    } else {
-      byExpr.set(c.expr, [c.cellIndices]);
+    const [i, j, k] = c.cellIndices;
+    const physicalKey = `${i}:${Math.min(j, k)}:${Math.max(j, k)}`;
+    const jLessK = j < k;
+
+    const existing = byPhysicalKey.get(physicalKey);
+    if (!existing) {
+      byPhysicalKey.set(physicalKey, {
+        representativeExpr: c.expr,
+        hasJLessK: jLessK,
+        cellIndexOptions: [c.cellIndices],
+      });
+      continue;
+    }
+    existing.cellIndexOptions.push(c.cellIndices);
+    // Prefer the j<k ordering's expr as the representative once seen.
+    if (jLessK && !existing.hasJLessK) {
+      existing.representativeExpr = c.expr;
+      existing.hasJLessK = true;
     }
   }
+
+  const byExpr = new Map<string, [number, number, number][]>();
+  for (const group of byPhysicalKey.values()) {
+    const existing = byExpr.get(group.representativeExpr);
+    if (existing) {
+      existing.push(...group.cellIndexOptions);
+    } else {
+      byExpr.set(group.representativeExpr, [...group.cellIndexOptions]);
+    }
+  }
+
   return [...byExpr.entries()].map(([displayExpression, cellIndexOptions]) => ({
     displayExpression,
     cellIndexOptions,

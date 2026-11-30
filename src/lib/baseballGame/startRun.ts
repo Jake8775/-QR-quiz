@@ -1,14 +1,16 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { createClient } from "@/lib/supabase/server";
+import { buildActiveTurnFields } from "./turnAssignment";
 
 // Assigns seat_number 0..N-1 by join order (one-time, at game start --
 // never re-derived afterward, see turnOrder.ts), points
-// baseball_game_state at seat 0 for the first turn, then flips
-// quiz_runs.status to QUESTION_OPEN the same way openQuestion() does for
-// every other mode (re-interpreted here as "game in progress" -- see
-// the plan's state-machine note; no run_questions row is ever created
-// for this mode).
+// baseball_game_state at seat 0 for the first turn (TURN_ACTIVE,
+// deadline running immediately -- no separate "정답시도?" claim step),
+// then flips quiz_runs.status to QUESTION_OPEN the same way
+// openQuestion() does for every other mode (re-interpreted here as
+// "game in progress" -- see the plan's state-machine note; no
+// run_questions row is ever created for this mode).
 export async function startBaseballRun(
   supabase: Awaited<ReturnType<typeof createClient>>,
   runId: string,
@@ -43,11 +45,19 @@ export async function startBaseballRun(
     return { error: "not found", status: 404 };
   }
 
+  const { data: settings } = await admin
+    .from("baseball_settings")
+    .select("time_limit_seconds")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (!settings) {
+    return { error: "not found", status: 404 };
+  }
+
   const { error: stateError } = await admin
     .from("baseball_game_state")
     .update({
-      current_turn_participant_id: participants[0].id,
-      round_status: "WAITING_TURN",
+      ...buildActiveTurnFields(participants[0].id, settings.time_limit_seconds),
       updated_at: new Date().toISOString(),
     })
     .eq("run_id", runId);

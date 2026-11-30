@@ -72,10 +72,15 @@ export async function createBaseballRoomAction(
     return { success: false, error: "라운드 정답 저장에 실패했습니다" };
   }
 
+  // No turn to assign yet (game hasn't started, no seat_number exists) --
+  // ROUND_FINISHED is used here as "no round currently active" rather
+  // than a dedicated pre-start value, since the quiz_runs.status is
+  // still LOBBY at this point and every reader of this row (state/
+  // status routes) branches on that run status first.
   const { error: stateError } = await admin.from("baseball_game_state").insert({
     run_id: run.id,
     current_round_index: 0,
-    round_status: "WAITING_TURN",
+    round_status: "ROUND_FINISHED",
   });
   if (stateError) {
     return { success: false, error: "게임 상태 생성에 실패했습니다" };

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredTurn } from "@/lib/baseballGame/resolveExpiredTurn";
 import { nextSeatParticipantId } from "@/lib/baseballGame/turnOrder";
+import { buildActiveTurnFields } from "@/lib/baseballGame/turnAssignment";
 import { computeStrikeBall } from "@/lib/baseballGame/judge";
 import { guessSchema } from "@/lib/validation/baseball";
 
@@ -63,7 +64,7 @@ export async function POST(
 
   const { data: settings } = await admin
     .from("baseball_settings")
-    .select("digit_count, round_count")
+    .select("digit_count, round_count, time_limit_seconds")
     .eq("run_id", runId)
     .maybeSingle();
   if (!settings) {
@@ -130,10 +131,7 @@ export async function POST(
     const { error: passError } = await admin
       .from("baseball_game_state")
       .update({
-        round_status: "WAITING_TURN",
-        current_turn_participant_id: nextId,
-        turn_claimed_at: null,
-        turn_expires_at: null,
+        ...buildActiveTurnFields(nextId, settings.time_limit_seconds),
         status_version: state.status_version + 1,
         updated_at: new Date().toISOString(),
       })
@@ -184,10 +182,7 @@ export async function POST(
     .from("baseball_game_state")
     .update({
       current_round_index: state.current_round_index + 1,
-      round_status: "WAITING_TURN",
-      current_turn_participant_id: nextTurnHolder,
-      turn_claimed_at: null,
-      turn_expires_at: null,
+      ...buildActiveTurnFields(nextTurnHolder, settings.time_limit_seconds),
       status_version: state.status_version + 1,
       updated_at: new Date().toISOString(),
     })

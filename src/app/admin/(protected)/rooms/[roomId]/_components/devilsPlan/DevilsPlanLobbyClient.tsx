@@ -175,6 +175,7 @@ export function DevilsPlanLobbyClient({
           remainingAnswerCount={data.remainingAnswerCount}
           revealedCombos={data.revealedCombos}
           attemptHistory={data.attemptHistory}
+          standings={data.standings}
           onForceNextRound={() => callAction("devils-plan/force-next-round")}
           submitting={submitting}
         />

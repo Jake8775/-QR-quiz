@@ -24,7 +24,7 @@ export function DevilsPlanGrid({
   const revealedFlat = new Set(revealedCellSets.flat());
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="mx-auto grid w-full max-w-xs grid-cols-3 gap-2">
       {terms.map((term, index) => {
         const selectionOrder = selectedCells.indexOf(index);
         const isSelected = selectionOrder !== -1;
@@ -37,7 +37,7 @@ export function DevilsPlanGrid({
             type="button"
             onClick={() => onCellClick(index)}
             disabled={disabled}
-            className={`relative flex h-20 flex-col items-center justify-center rounded-lg border-2 text-lg font-semibold transition-colors disabled:cursor-not-allowed ${
+            className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-lg border-2 text-2xl font-bold transition-colors disabled:cursor-not-allowed ${
               isSelected
                 ? "border-blue-500 bg-blue-50 text-blue-900"
                 : wasRevealed
@@ -55,7 +55,7 @@ export function DevilsPlanGrid({
             )}
             <span>
               {!isFirstSelected && (
-                <span className="text-zinc-400">{displayOperator(term.operator)}</span>
+                <span className="text-zinc-500">{displayOperator(term.operator)}</span>
               )}
               {term.number}
             </span>

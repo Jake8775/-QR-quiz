@@ -6,10 +6,9 @@ export type QuizRunStatus =
   | "FINISHED";
 
 export type QuizMode = "NORMAL" | "GROUP" | "TEAM" | "SOLO" | "MATH_GAME";
-export type MathSubgame = "BASEBALL" | "DEVILS_PLAN";
+export type MathSubgame = "BASEBALL" | "DEVILS_PLAN" | "CUBE_SPATIAL";
 export type GroupStatus = "DRAFTING" | "SUBMITTED" | "CONFIRMED";
 export type BaseballRoundStatus =
-  | "WAITING_TURN"
   | "TURN_ACTIVE"
   | "ROUND_FINISHED"
   | "GAME_FINISHED";
@@ -19,6 +18,13 @@ export type DevilsPlanRoundStatus =
   | "ROUND_FINISHED"
   | "GAME_FINISHED";
 export type DevilsPlanAttemptResult = "CORRECT" | "WRONG" | "TIMEOUT";
+export type CubeMode = "MAX" | "MIN";
+export type CubeRoundStatus =
+  | "OPEN"
+  | "CLAIMED"
+  | "ROUND_FINISHED"
+  | "GAME_FINISHED";
+export type CubeAttemptResult = "CORRECT" | "WRONG" | "TIMEOUT";
 
 export interface Database {
   public: {
@@ -915,6 +921,179 @@ export interface Database {
           cell_indices?: number[];
           display_expression?: string;
           result?: DevilsPlanAttemptResult;
+          points_delta?: number;
+          submitted_at?: string;
+        };
+      };
+      cube_settings: {
+        Row: {
+          run_id: string;
+          cube_size: number;
+          round_count: number;
+          time_limit_seconds: number;
+          correct_points: number;
+          wrong_points: number;
+          created_at: string;
+        };
+        Insert: {
+          run_id: string;
+          cube_size: number;
+          round_count: number;
+          time_limit_seconds?: number;
+          correct_points: number;
+          wrong_points: number;
+          created_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          cube_size?: number;
+          round_count?: number;
+          time_limit_seconds?: number;
+          correct_points?: number;
+          wrong_points?: number;
+          created_at?: string;
+        };
+      };
+      cube_rounds: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          mode: CubeMode;
+          front_view: number[][];
+          side_view: number[][];
+          top_view: number[][];
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          mode: CubeMode;
+          front_view: number[][];
+          side_view: number[][];
+          top_view: number[][];
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          mode?: CubeMode;
+          front_view?: number[][];
+          side_view?: number[][];
+          top_view?: number[][];
+          created_at?: string;
+        };
+      };
+      // Server-only, same isolation rationale as devils_plan_round_answers above.
+      cube_round_secrets: {
+        Row: {
+          run_id: string;
+          round_index: number;
+          correct_answer: number;
+        };
+        Insert: {
+          run_id: string;
+          round_index: number;
+          correct_answer: number;
+        };
+        Update: {
+          run_id?: string;
+          round_index?: number;
+          correct_answer?: number;
+        };
+      };
+      cube_game_state: {
+        Row: {
+          run_id: string;
+          current_round_index: number;
+          round_status: CubeRoundStatus;
+          holder_participant_id: string | null;
+          claimed_at: string | null;
+          claim_expires_at: string | null;
+          status_version: number;
+          updated_at: string;
+        };
+        Insert: {
+          run_id: string;
+          current_round_index?: number;
+          round_status?: CubeRoundStatus;
+          holder_participant_id?: string | null;
+          claimed_at?: string | null;
+          claim_expires_at?: string | null;
+          status_version?: number;
+          updated_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          current_round_index?: number;
+          round_status?: CubeRoundStatus;
+          holder_participant_id?: string | null;
+          claimed_at?: string | null;
+          claim_expires_at?: string | null;
+          status_version?: number;
+          updated_at?: string;
+        };
+      };
+      // Server-only, same isolation rationale as devils_plan_attempt_locks above.
+      cube_attempt_locks: {
+        Row: {
+          id: string;
+          run_id: string;
+          holder_participant_id: string;
+          round_index: number;
+          acquired_at: string;
+          expires_at: string;
+          lock_version: number;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          holder_participant_id: string;
+          round_index: number;
+          acquired_at?: string;
+          expires_at: string;
+          lock_version?: number;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          holder_participant_id?: string;
+          round_index?: number;
+          acquired_at?: string;
+          expires_at?: string;
+          lock_version?: number;
+        };
+      };
+      cube_attempts: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          submitted_value: number;
+          result: CubeAttemptResult;
+          points_delta: number;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          submitted_value: number;
+          result: CubeAttemptResult;
+          points_delta: number;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          participant_id?: string;
+          submitted_value?: number;
+          result?: CubeAttemptResult;
           points_delta?: number;
           submitted_at?: string;
         };

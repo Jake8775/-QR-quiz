@@ -9,7 +9,7 @@ import type { BaseballGuessRow } from "@/components/baseball/BaseballHistoryTabl
 
 type Participant = { id: string; nickname: string; online: boolean; seatNumber: number | null };
 type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
-type RoundStatus = "WAITING_TURN" | "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
+type RoundStatus = "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
 
 type BaseballStatusResponse = {
   status: RunStatus;

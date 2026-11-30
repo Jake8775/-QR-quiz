@@ -9,6 +9,7 @@ import {
 } from "@/lib/groupMode/startRun";
 import { startBaseballRun } from "@/lib/baseballGame/startRun";
 import { startDevilsPlanRun } from "@/lib/devilsPlan/startRun";
+import { startCubeRun } from "@/lib/cubeGame/startRun";
 
 export async function POST(
   _request: Request,
@@ -64,6 +65,13 @@ export async function POST(
   }
   if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "DEVILS_PLAN") {
     const result = await startDevilsPlanRun(supabase, run.id);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ ok: true });
+  }
+  if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "CUBE_SPATIAL") {
+    const result = await startCubeRun(supabase, run.id);
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

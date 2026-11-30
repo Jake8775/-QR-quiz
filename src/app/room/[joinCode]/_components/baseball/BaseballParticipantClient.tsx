@@ -10,7 +10,7 @@ const HEARTBEAT_INTERVAL_MS = 15_000;
 const POLL_INTERVAL_MS = 2_500;
 
 type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
-type RoundStatus = "WAITING_TURN" | "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
+type RoundStatus = "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
 
 type BaseballStateResponse = {
   status: RunStatus;
@@ -70,24 +70,6 @@ export function BaseballParticipantClient({
     return () => clearInterval(interval);
   }, [joinCode]);
 
-  async function handleClaimTurn() {
-    setSubmitting(true);
-    setActionError(null);
-    try {
-      const res = await fetch(`/room/${joinCode}/baseball/claim-turn`, { method: "POST" });
-      const json = await res.json();
-      if (!res.ok) {
-        setActionError(json.error ?? "요청에 실패했습니다");
-        return;
-      }
-      await pollRef.current();
-    } catch {
-      setActionError("네트워크 오류가 발생했습니다");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   async function handleSubmitGuess(guess: string) {
     setSubmitting(true);
     setActionError(null);
@@ -134,7 +116,6 @@ export function BaseballParticipantClient({
           roundStatus={data.roundStatus}
           turnExpiresAt={data.turnExpiresAt}
           digitCount={data.digitCount}
-          onClaimTurn={handleClaimTurn}
           onSubmitGuess={handleSubmitGuess}
           submitting={submitting}
           error={actionError}

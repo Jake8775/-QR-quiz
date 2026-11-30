@@ -120,7 +120,7 @@ export async function GET(
     currentTurnNickname: state?.current_turn_participant_id
       ? nicknameById.get(state.current_turn_participant_id) ?? null
       : null,
-    roundStatus: state?.round_status ?? "WAITING_TURN",
+    roundStatus: state?.round_status ?? "ROUND_FINISHED",
     turnExpiresAt: state?.turn_expires_at ?? null,
     digitCount: settings.digit_count,
     currentRoundIndex: state?.current_round_index ?? 0,

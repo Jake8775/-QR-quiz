@@ -1,11 +1,12 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { nextSeatParticipantId } from "./turnOrder";
+import { buildActiveTurnFields } from "./turnAssignment";
 
 export type BaseballGameState = {
   run_id: string;
   current_round_index: number;
-  round_status: "WAITING_TURN" | "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
+  round_status: "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
   current_turn_participant_id: string | null;
   turn_claimed_at: string | null;
   turn_expires_at: string | null;
@@ -13,12 +14,12 @@ export type BaseballGameState = {
 };
 
 // Called at the top of every baseball route (participant poll, presenter
-// poll, claim-turn, guess) -- this app is polling-based with no
-// background worker, so an expired turn is only ever noticed lazily, on
-// whichever request happens to arrive next. If the holder's device goes
-// completely unresponsive, the next poll (<=2.5s away) still advances
-// the game, same "server clock enforces the deadline" principle as
-// answer/route.ts's closes_at check.
+// poll, guess) -- this app is polling-based with no background worker,
+// so an expired turn is only ever noticed lazily, on whichever request
+// happens to arrive next. If the holder's device goes completely
+// unresponsive, the next poll (<=2.5s away) still advances the game,
+// same "server clock enforces the deadline" principle as answer/
+// route.ts's closes_at check.
 export async function resolveExpiredTurn(
   admin: ReturnType<typeof createAdminClient>,
   runId: string,
@@ -46,13 +47,17 @@ export async function resolveExpiredTurn(
     state.current_turn_participant_id,
   );
 
+  const { data: settings } = await admin
+    .from("baseball_settings")
+    .select("time_limit_seconds")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (!settings) return state;
+
   const { data: updated } = await admin
     .from("baseball_game_state")
     .update({
-      round_status: "WAITING_TURN",
-      current_turn_participant_id: nextId,
-      turn_claimed_at: null,
-      turn_expires_at: null,
+      ...buildActiveTurnFields(nextId, settings.time_limit_seconds),
       status_version: state.status_version + 1,
       updated_at: new Date().toISOString(),
     })

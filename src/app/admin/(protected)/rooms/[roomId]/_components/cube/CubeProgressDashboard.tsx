@@ -1,0 +1,172 @@
+"use client";
+
+import { useState } from "react";
+import { CubeHistoryTable, type CubeAttemptRow } from "@/components/cubeGame/CubeHistoryTable";
+
+type CubeMode = "MAX" | "MIN";
+
+// Read-only presenter view of the current round's three projections --
+// square grids, same visual language as the setup wizard's preview.
+function ProjectionGrid({ label, grid }: { label: string; grid: number[][] }) {
+  const n = grid.length;
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <p className="text-sm font-medium text-zinc-500">{label}</p>
+      <div
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, width: `${n * 3}rem` }}
+      >
+        {grid.map((row, i) =>
+          row.map((cell, j) => (
+            <div
+              key={`${i}-${j}`}
+              className={`aspect-square rounded-sm border-2 ${
+                cell === 1
+                  ? "border-zinc-700 bg-zinc-700"
+                  : "border-zinc-200 bg-zinc-50"
+              }`}
+            />
+          )),
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Progenitor pattern: DevilsPlanProgressDashboard. The presenter's live
+// progress screen is laid out in 2 columns (진행자는 항상 2열이 보기
+// 좋음) so the uncovered projection shapes sit on the left while the
+// right column -- "정답 비공개" notice, leaderboard, history -- stays
+// readable for participants looking over the presenter's shoulder.
+// correctAnswer is NEVER passed into this component at all (R4) --
+// there is no prop for it anywhere in this tree.
+export function CubeProgressDashboard({
+  currentRoundIndex,
+  roundCount,
+  mode,
+  holderNickname,
+  roundStatus,
+  frontView,
+  sideView,
+  topView,
+  attemptHistory,
+  standings,
+  onForceNextRound,
+  submitting,
+}: {
+  currentRoundIndex: number;
+  roundCount: number;
+  mode: CubeMode | null;
+  holderNickname: string | null;
+  roundStatus: "OPEN" | "CLAIMED" | "ROUND_FINISHED" | "GAME_FINISHED";
+  frontView: number[][] | null;
+  sideView: number[][] | null;
+  topView: number[][] | null;
+  attemptHistory: CubeAttemptRow[];
+  standings: { participantId: string; nickname: string; totalPoints: number }[];
+  onForceNextRound: () => void;
+  submitting: boolean;
+}) {
+  const [confirmingSkip, setConfirmingSkip] = useState(false);
+
+  if (!frontView || !sideView || !topView) {
+    return <p className="text-sm text-zinc-400">불러오는 중...</p>;
+  }
+
+  const topStandings = standings.slice(0, 4);
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4">
+      <div className="flex flex-col items-center gap-1">
+        <p className="text-lg text-zinc-500">
+          라운드 {currentRoundIndex + 1} / {roundCount}
+        </p>
+        <p className="text-2xl font-bold text-zinc-900">
+          {mode === "MAX" ? "최대 개수를 찾는 중" : "최소 개수를 찾는 중"}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <div className="flex flex-col items-center gap-6 rounded-xl border border-zinc-200 bg-white px-6 py-6">
+          <div className="flex flex-wrap justify-center gap-6">
+            <ProjectionGrid label="앞에서 본 모습" grid={frontView} />
+            <ProjectionGrid label="옆에서 본 모습" grid={sideView} />
+            <ProjectionGrid label="위에서 본 모습" grid={topView} />
+          </div>
+
+          <p className="text-xl font-semibold text-zinc-900">
+            {roundStatus === "CLAIMED" ? `${holderNickname} 님 시도 중` : "시도 대기 중"}
+          </p>
+
+          {confirmingSkip ? (
+            <div className="flex flex-col items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3">
+              <p className="text-sm text-amber-800">
+                아직 정답을 맞힌 사람이 없습니다. 그래도 넘어갈까요?
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingSkip(false)}
+                  className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmingSkip(false);
+                    onForceNextRound();
+                  }}
+                  disabled={submitting}
+                  className="rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  넘어가기
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingSkip(true)}
+              disabled={submitting}
+              className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50"
+            >
+              다음 문제로
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
+            정답은 비공개입니다 — 참가자가 맞히면 라운드가 종료됩니다
+          </p>
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-zinc-500">현재 순위 (상위 4명)</p>
+            {topStandings.length === 0 ? (
+              <p className="text-sm text-zinc-400">아직 기록이 없습니다.</p>
+            ) : (
+              <div className="flex flex-col gap-1">
+                {topStandings.map((s, i) => (
+                  <div
+                    key={s.participantId}
+                    className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2 text-base"
+                  >
+                    <span className="w-6 text-zinc-400">{i + 1}</span>
+                    <span className="flex-1 truncate font-medium text-zinc-700">{s.nickname}</span>
+                    <span className="font-semibold text-zinc-900">{s.totalPoints}점</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
+            <CubeHistoryTable rows={attemptHistory} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

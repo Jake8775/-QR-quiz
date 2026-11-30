@@ -13,17 +13,15 @@ export function BaseballTurnBanner({
   roundStatus,
   turnExpiresAt,
   digitCount,
-  onClaimTurn,
   onSubmitGuess,
   submitting,
   error,
 }: {
   isMyTurn: boolean;
   currentTurnNickname: string | null;
-  roundStatus: "WAITING_TURN" | "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
+  roundStatus: "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
   turnExpiresAt: string | null;
   digitCount: number;
-  onClaimTurn: () => void;
   onSubmitGuess: (guess: string) => void;
   submitting: boolean;
   error: string | null;
@@ -60,36 +58,12 @@ export function BaseballTurnBanner({
     );
   }
 
-  if (isMyTurn && roundStatus === "WAITING_TURN") {
-    return (
-      <div className="flex flex-col items-center gap-3">
-        <p className="text-lg font-medium text-zinc-900">내 차례입니다</p>
-        <button
-          type="button"
-          onClick={onClaimTurn}
-          disabled={submitting}
-          className="rounded-md bg-zinc-900 px-8 py-4 text-lg font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
-        >
-          정답시도?
-        </button>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col items-center gap-2">
       <p className="text-lg text-zinc-700">{currentTurnNickname ?? "대기 중"} 님 차례</p>
       {roundStatus === "TURN_ACTIVE" && remaining !== null && (
         <p className="text-sm text-zinc-400">남은 시간 {remaining}초</p>
       )}
-      <button
-        type="button"
-        disabled
-        className="rounded-md bg-zinc-200 px-8 py-4 text-lg font-medium text-zinc-400"
-      >
-        정답시도?
-      </button>
     </div>
   );
 }
