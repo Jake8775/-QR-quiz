@@ -39,22 +39,12 @@ export async function resolveExpiredAttempt(
     .eq("run_id", runId)
     .maybeSingle();
   const wrongPoints = settings?.wrong_points ?? 0;
+  const timedOutParticipantId = state.holder_participant_id;
 
-  await admin.from("cube_attempts").insert({
-    run_id: runId,
-    round_index: state.current_round_index,
-    participant_id: state.holder_participant_id,
-    submitted_value: -1,
-    result: "TIMEOUT",
-    points_delta: wrongPoints,
-  });
-
-  await admin
-    .from("cube_attempt_locks")
-    .delete()
-    .eq("run_id", runId)
-    .eq("holder_participant_id", state.holder_participant_id);
-
+  // CAS first, insert only on success -- see devils-plan's
+  // resolveExpiredAttempt for why: several polling requests can notice
+  // the same expired claim_expires_at at once, and inserting before the
+  // CAS let every one of them record a duplicate TIMEOUT attempt.
   const { data: updated } = await admin
     .from("cube_game_state")
     .update({
@@ -70,14 +60,29 @@ export async function resolveExpiredAttempt(
     .select("*")
     .maybeSingle();
 
-  // If the CAS lost the race (someone else resolved it a moment
-  // earlier), re-read the current row rather than returning the stale
-  // pre-update one.
-  if (updated) return updated;
-  const { data: fresh } = await admin
-    .from("cube_game_state")
-    .select("*")
+  if (!updated) {
+    const { data: fresh } = await admin
+      .from("cube_game_state")
+      .select("*")
+      .eq("run_id", runId)
+      .maybeSingle();
+    return fresh ?? null;
+  }
+
+  await admin.from("cube_attempts").insert({
+    run_id: runId,
+    round_index: state.current_round_index,
+    participant_id: timedOutParticipantId,
+    submitted_value: -1,
+    result: "TIMEOUT",
+    points_delta: wrongPoints,
+  });
+
+  await admin
+    .from("cube_attempt_locks")
+    .delete()
     .eq("run_id", runId)
-    .maybeSingle();
-  return fresh ?? null;
+    .eq("holder_participant_id", timedOutParticipantId);
+
+  return updated;
 }

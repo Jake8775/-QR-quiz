@@ -23,6 +23,9 @@ export async function generateCubeRoundAction(
   if (!Number.isInteger(cubeSize) || cubeSize < 2 || cubeSize > 5) {
     return { success: false, error: "큐브 크기가 올바르지 않습니다" };
   }
+  if (mode !== "MAX" && mode !== "MIN") {
+    return { success: false, error: "모드가 올바르지 않습니다" };
+  }
 
   try {
     const round = generateValidRound(cubeSize, mode);

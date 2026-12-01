@@ -55,6 +55,7 @@ export function GroupModeLobbyDashboard({
   startSubmitting,
   hideGroupMechanics = false,
   optionsCount,
+  insufficientGroups,
 }: {
   roomId: string;
   groups: GroupData[];
@@ -72,6 +73,10 @@ export function GroupModeLobbyDashboard({
   // Presenter-fixed option count for this run -- passed through to the
   // direct-edit modal so a presenter edit can't change the count either.
   optionsCount: number;
+  // True when fewer than 2 groups currently have any members -- mirrors
+  // flattenAndStart's own "populated groups >= 2" gate so the presenter
+  // sees why 게임 시작 is disabled instead of just "확정 안 된 조가 있나?".
+  insufficientGroups: boolean;
 }) {
   const [busyGroupId, setBusyGroupId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<GroupData | null>(null);
@@ -414,7 +419,12 @@ export function GroupModeLobbyDashboard({
         >
           게임 시작
         </button>
-        {!allConfirmed && unconfirmedGroups.length > 0 && (
+        {insufficientGroups && (
+          <p className="text-sm text-red-500">
+            참가자가 있는 조가 2개 이상이어야 게임을 시작할 수 있습니다
+          </p>
+        )}
+        {!allConfirmed && !insufficientGroups && unconfirmedGroups.length > 0 && (
           <p className="text-sm text-zinc-400">
             아직 확정되지 않은 조: {unconfirmedGroups.map((g) => g.name).join(", ")}
           </p>

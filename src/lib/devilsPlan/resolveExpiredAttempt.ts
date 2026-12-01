@@ -40,23 +40,15 @@ export async function resolveExpiredAttempt(
     .eq("run_id", runId)
     .maybeSingle();
   const wrongPoints = settings?.wrong_points ?? 0;
+  const timedOutParticipantId = state.holder_participant_id;
 
-  await admin.from("devils_plan_attempts").insert({
-    run_id: runId,
-    round_index: state.current_round_index,
-    participant_id: state.holder_participant_id,
-    cell_indices: [],
-    display_expression: "",
-    result: "TIMEOUT",
-    points_delta: wrongPoints,
-  });
-
-  await admin
-    .from("devils_plan_attempt_locks")
-    .delete()
-    .eq("run_id", runId)
-    .eq("holder_participant_id", state.holder_participant_id);
-
+  // CAS first, insert only on success: this app's polling (presenter
+  // 1s, participants 2.5s) means several requests can all notice the
+  // same expired claim_expires_at at once. Inserting the TIMEOUT
+  // attempt before the CAS used to let every one of them write a row
+  // (only the CAS itself was ever guarded), docking the same timeout
+  // multiple times. Whichever request wins this UPDATE is now the only
+  // one that gets to record the timeout.
   const { data: updated } = await admin
     .from("devils_plan_game_state")
     .update({
@@ -72,14 +64,33 @@ export async function resolveExpiredAttempt(
     .select("*")
     .maybeSingle();
 
-  // If the CAS lost the race (someone else resolved it a moment
-  // earlier), re-read the current row rather than returning the stale
-  // pre-update one.
-  if (updated) return updated;
-  const { data: fresh } = await admin
-    .from("devils_plan_game_state")
-    .select("*")
+  if (!updated) {
+    // Lost the CAS race -- another request already resolved this
+    // timeout (and already inserted its attempt row), so skip the
+    // insert and just return the current state.
+    const { data: fresh } = await admin
+      .from("devils_plan_game_state")
+      .select("*")
+      .eq("run_id", runId)
+      .maybeSingle();
+    return fresh ?? null;
+  }
+
+  await admin.from("devils_plan_attempts").insert({
+    run_id: runId,
+    round_index: state.current_round_index,
+    participant_id: timedOutParticipantId,
+    cell_indices: [],
+    display_expression: "",
+    result: "TIMEOUT",
+    points_delta: wrongPoints,
+  });
+
+  await admin
+    .from("devils_plan_attempt_locks")
+    .delete()
     .eq("run_id", runId)
-    .maybeSingle();
-  return fresh ?? null;
+    .eq("holder_participant_id", timedOutParticipantId);
+
+  return updated;
 }

@@ -86,6 +86,7 @@ type GroupData = {
 type GroupsResponse = {
   groups: GroupData[];
   allConfirmed: boolean;
+  populatedGroupCount: number;
   settings: { optionsCount: number } | null;
 };
 
@@ -210,10 +211,11 @@ export function LobbyClient({
             allConfirmed={groupsData.allConfirmed}
             onChanged={() => pollGroupsRef.current()}
             onStart={() => callAction("start")}
-            startDisabled={!groupsData.allConfirmed}
+            startDisabled={!groupsData.allConfirmed || groupsData.populatedGroupCount < 2}
             startSubmitting={submitting}
             hideGroupMechanics={data.mode === "SOLO"}
             optionsCount={groupsData.settings?.optionsCount ?? 4}
+            insufficientGroups={groupsData.populatedGroupCount < 2}
           />
         )}
       </div>

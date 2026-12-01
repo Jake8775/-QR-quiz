@@ -84,5 +84,16 @@ export async function POST(
     return NextResponse.json({ error: "조원 이동에 실패했습니다" }, { status: 500 });
   }
 
+  // Any edit lock this member held in their old group is now orphaned:
+  // group/slot/[slotId]/lock/route.ts's resolveParticipantAndSlot
+  // requires slot.group_id === participant.group_id, so after this
+  // move the member can no longer even reach that slot to release it
+  // themselves, and other members of the old group would stay blocked
+  // out of it until the 45s TTL expires.
+  await admin
+    .from("group_question_locks")
+    .delete()
+    .eq("holder_participant_id", participantId);
+
   return NextResponse.json({ ok: true });
 }

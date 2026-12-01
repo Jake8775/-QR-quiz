@@ -6,7 +6,7 @@ export function CubeWinnerBanner({
   standings: { nickname: string; totalPoints: number }[];
 }) {
   const topPoints = standings[0]?.totalPoints ?? 0;
-  const winners = standings.filter((s) => s.totalPoints === topPoints);
+  const winners = standings.filter((s) => s.totalPoints === topPoints && topPoints > 0);
 
   return (
     <div className="flex w-full flex-col items-center gap-6">

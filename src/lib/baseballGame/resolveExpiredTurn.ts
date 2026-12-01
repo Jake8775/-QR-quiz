@@ -34,18 +34,9 @@ export async function resolveExpiredTurn(
   if (new Date(state.turn_expires_at).getTime() > Date.now()) return state;
   if (!state.current_turn_participant_id) return state;
 
-  await admin.from("baseball_guesses").insert({
-    run_id: runId,
-    round_index: state.current_round_index,
-    participant_id: state.current_turn_participant_id,
-    is_timeout: true,
-  });
+  const timedOutParticipantId = state.current_turn_participant_id;
 
-  const nextId = await nextSeatParticipantId(
-    admin,
-    runId,
-    state.current_turn_participant_id,
-  );
+  const nextId = await nextSeatParticipantId(admin, runId, timedOutParticipantId);
 
   const { data: settings } = await admin
     .from("baseball_settings")
@@ -54,6 +45,10 @@ export async function resolveExpiredTurn(
     .maybeSingle();
   if (!settings) return state;
 
+  // CAS first, insert only on success -- see devils-plan's
+  // resolveExpiredAttempt for why: several polling requests can notice
+  // the same expired turn_expires_at at once, and inserting before the
+  // CAS let every one of them record a duplicate timeout guess.
   const { data: updated } = await admin
     .from("baseball_game_state")
     .update({
@@ -66,13 +61,24 @@ export async function resolveExpiredTurn(
     .select("*")
     .maybeSingle();
 
-  // If the CAS lost the race (someone else resolved it a moment earlier),
-  // re-read the current row rather than returning the stale pre-update one.
-  if (updated) return updated;
-  const { data: fresh } = await admin
-    .from("baseball_game_state")
-    .select("*")
-    .eq("run_id", runId)
-    .maybeSingle();
-  return fresh ?? null;
+  if (!updated) {
+    // Lost the CAS race -- another request already resolved this
+    // timeout (and already inserted its guess row), so skip the insert
+    // and just return the current state.
+    const { data: fresh } = await admin
+      .from("baseball_game_state")
+      .select("*")
+      .eq("run_id", runId)
+      .maybeSingle();
+    return fresh ?? null;
+  }
+
+  await admin.from("baseball_guesses").insert({
+    run_id: runId,
+    round_index: state.current_round_index,
+    participant_id: timedOutParticipantId,
+    is_timeout: true,
+  });
+
+  return updated;
 }

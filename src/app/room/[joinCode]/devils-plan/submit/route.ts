@@ -96,6 +96,25 @@ export async function POST(
     );
   }
 
+  // A double-click or network retry can send two submit requests that
+  // both pass the check above before either one has released the
+  // lock -- claim status_version via CAS first (round_status stays
+  // CLAIMED; only the version bumps) so exactly one request proceeds to
+  // judge+insert below, same pattern claim/route.ts uses to win the
+  // initial lock.
+  const { data: claimedState, error: claimError } = await admin
+    .from("devils_plan_game_state")
+    .update({ status_version: state.status_version + 1, updated_at: new Date().toISOString() })
+    .eq("run_id", runId)
+    .eq("status_version", state.status_version)
+    .eq("round_status", "CLAIMED")
+    .eq("holder_participant_id", participant.id)
+    .select("*")
+    .maybeSingle();
+  if (claimError || !claimedState) {
+    return NextResponse.json({ error: "이미 처리된 제출입니다" }, { status: 409 });
+  }
+
   const { data: round } = await admin
     .from("devils_plan_rounds")
     .select("terms")
@@ -182,7 +201,7 @@ export async function POST(
       .is("consumed_at", null);
 
     if ((remaining ?? 0) === 0) {
-      const result = await finishRound(admin, runId, state);
+      const result = await finishRound(admin, runId, claimedState);
       if (result.error) {
         return NextResponse.json({ error: result.error }, { status: 500 });
       }
@@ -201,11 +220,11 @@ export async function POST(
       holder_participant_id: null,
       claimed_at: null,
       claim_expires_at: null,
-      status_version: state.status_version + 1,
+      status_version: claimedState.status_version + 1,
       updated_at: new Date().toISOString(),
     })
     .eq("run_id", runId)
-    .eq("status_version", state.status_version);
+    .eq("status_version", claimedState.status_version);
 
   return NextResponse.json({ ok: true, isCorrect, pointsDelta, roundFinished: false });
 }

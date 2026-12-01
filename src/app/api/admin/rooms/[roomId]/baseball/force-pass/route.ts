@@ -72,19 +72,16 @@ export async function POST(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  await admin.from("baseball_guesses").insert({
-    run_id: runId,
-    round_index: state.current_round_index,
-    participant_id: state.current_turn_participant_id,
-    is_timeout: true,
-  });
-
   const nextId = await nextSeatParticipantId(
     admin,
     runId,
     state.current_turn_participant_id,
   );
 
+  // CAS first, insert only on success -- same ordering fix as
+  // resolveExpiredTurn, applied here too for consistency even though
+  // this route is a single presenter click rather than a concurrent
+  // polling path.
   const result = await casUpdateGameState(admin, runId, state.status_version, () =>
     buildActiveTurnFields(nextId, settings.time_limit_seconds),
   );
@@ -94,6 +91,13 @@ export async function POST(
       { status: 409 },
     );
   }
+
+  await admin.from("baseball_guesses").insert({
+    run_id: runId,
+    round_index: state.current_round_index,
+    participant_id: state.current_turn_participant_id,
+    is_timeout: true,
+  });
 
   return NextResponse.json({ ok: true });
 }

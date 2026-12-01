@@ -56,8 +56,13 @@ export function CubeRoomSetupForm() {
 
   function handleConfirmRound() {
     if (!draftRound) return;
+    if (confirmedRounds.length >= roundCount) return;
     setConfirmedRounds((prev) => [...prev, draftRound]);
     setDraftRound(null);
+  }
+
+  function handleDeleteRound(index: number) {
+    setConfirmedRounds((prev) => prev.filter((_, i) => i !== index));
   }
 
   async function handleCreateRoom() {
@@ -225,9 +230,19 @@ export function CubeRoomSetupForm() {
         {confirmedRounds.length > 0 && (
           <div className="mb-6 flex flex-col gap-1">
             {confirmedRounds.map((r, i) => (
-              <p key={i} className="text-sm text-zinc-500">
-                라운드 {i + 1} 확정됨 — 모드 {r.mode === "MAX" ? "최대" : "최소"}
-              </p>
+              <div
+                key={i}
+                className="flex items-center justify-between gap-2 text-sm text-zinc-500"
+              >
+                <span>라운드 {i + 1} 확정됨 — 모드 {r.mode === "MAX" ? "최대" : "최소"}</span>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteRound(i)}
+                  className="text-xs text-red-500 underline hover:text-red-700"
+                >
+                  삭제
+                </button>
+              </div>
             ))}
           </div>
         )}
@@ -286,7 +301,7 @@ export function CubeRoomSetupForm() {
           <button
             type="button"
             onClick={handleConfirmRound}
-            disabled={!draftRound}
+            disabled={!draftRound || allRoundsConfirmed}
             className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
           >
             이 라운드 확정

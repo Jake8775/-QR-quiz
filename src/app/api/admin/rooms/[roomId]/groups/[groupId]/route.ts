@@ -66,9 +66,16 @@ export async function DELETE(
     .from("groups")
     .select("id", { count: "exact", head: true })
     .eq("run_id", run.id);
-  if ((totalGroups ?? 0) <= 2) {
+  // Only empty groups can reach this point (the member-count check
+  // above already rejected anything else), so loosening this to "at
+  // least 1 remaining" can never make a populated group disappear --
+  // it just lets the presenter pre-clean leftover empty groups instead
+  // of being stuck at a hard "2 minimum" that flattenAndStart no longer
+  // requires (it now derives its own 2-populated-groups minimum at
+  // start time, after auto-removing empties).
+  if ((totalGroups ?? 0) <= 1) {
     return NextResponse.json(
-      { error: "최소 2개 조는 남아있어야 합니다" },
+      { error: "최소 1개 조는 남아있어야 합니다" },
       { status: 409 },
     );
   }

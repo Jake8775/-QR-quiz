@@ -199,13 +199,21 @@ export async function GET(
     };
   });
 
+  // A group with zero members can never become CONFIRMED (nobody holds
+  // the session to submit it), so including empty groups in this gate
+  // would leave "게임 시작" permanently disabled once one exists --
+  // flattenAndStart auto-removes empty groups at start time and only
+  // requires populated ones to be confirmed, so this check must match.
+  const populatedGroups = groupPayload.filter((g) => g.members.length > 0);
   const allConfirmed =
-    groupPayload.length > 0 && groupPayload.every((g) => g.status === "CONFIRMED");
+    populatedGroups.length > 0 && populatedGroups.every((g) => g.status === "CONFIRMED");
+  const populatedGroupCount = populatedGroups.length;
 
   return NextResponse.json({
     runStatus: run.status,
     settings,
     groups: groupPayload,
     allConfirmed,
+    populatedGroupCount,
   });
 }
