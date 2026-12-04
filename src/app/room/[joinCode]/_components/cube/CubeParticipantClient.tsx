@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { CubeHistoryTable, type CubeAttemptRow } from "@/components/cubeGame/CubeHistoryTable";
+import { getAttemptBackgroundState, ATTEMPT_BACKGROUND_CLASS } from "@/lib/participantBackground";
 import { CubeAttemptBanner } from "./CubeAttemptBanner";
 import { CubeProjectionView } from "./CubeProjectionView";
 import { CubeWinnerBanner } from "./CubeWinnerBanner";
@@ -206,8 +207,21 @@ export function CubeParticipantClient({
     );
   }
 
+  const bgClassName =
+    data && data.status === "QUESTION_OPEN"
+      ? ATTEMPT_BACKGROUND_CLASS[
+          getAttemptBackgroundState({
+            isMyTurn: data.isMyTurn,
+            roundStatus: data.roundStatus,
+            openStatusValue: "OPEN",
+          })
+        ]
+      : "bg-zinc-50";
+
   return (
-    <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-zinc-50 px-4 py-8">
+    <div
+      className={`relative flex flex-1 items-center justify-center overflow-hidden px-4 py-8 transition-colors duration-300 ${bgClassName}`}
+    >
       <SafetyBackdrop />
       <div className="relative flex w-full flex-col items-center gap-4">
         <p className="text-sm text-zinc-400">{quizTitle}</p>

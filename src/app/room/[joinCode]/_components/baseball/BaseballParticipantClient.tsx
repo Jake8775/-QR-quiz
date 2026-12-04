@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { BaseballHistoryTable, type BaseballGuessRow } from "@/components/baseball/BaseballHistoryTable";
+import { getAttemptBackgroundState, ATTEMPT_BACKGROUND_CLASS } from "@/lib/participantBackground";
 import { BaseballTurnBanner } from "./BaseballTurnBanner";
 import { BaseballWinnerBanner } from "./BaseballWinnerBanner";
 
@@ -167,8 +168,21 @@ export function BaseballParticipantClient({
     );
   }
 
+  const bgClassName =
+    data && data.status === "QUESTION_OPEN"
+      ? ATTEMPT_BACKGROUND_CLASS[
+          getAttemptBackgroundState({
+            isMyTurn: data.isMyTurn,
+            roundStatus: data.roundStatus,
+            openStatusValue: "TURN_ACTIVE",
+          })
+        ]
+      : "bg-zinc-50";
+
   return (
-    <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-zinc-50 px-4 py-8">
+    <div
+      className={`relative flex flex-1 items-center justify-center overflow-hidden px-4 py-8 transition-colors duration-300 ${bgClassName}`}
+    >
       <SafetyBackdrop />
       <div className="relative flex w-full flex-col items-center gap-4">
         <p className="text-sm text-zinc-400">{quizTitle}</p>

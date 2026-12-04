@@ -10,6 +10,7 @@ import {
 } from "@/components/devilsPlan/DevilsPlanHistoryTable";
 import { DevilsPlanLiveLeaderboard } from "@/components/devilsPlan/DevilsPlanLiveLeaderboard";
 import { DevilsPlanRevealedAnswersList } from "@/components/devilsPlan/DevilsPlanRevealedAnswersList";
+import { getAttemptBackgroundState, ATTEMPT_BACKGROUND_CLASS } from "@/lib/participantBackground";
 import { DevilsPlanAttemptBanner } from "./DevilsPlanAttemptBanner";
 import { DevilsPlanWinnerBanner } from "./DevilsPlanWinnerBanner";
 
@@ -249,8 +250,21 @@ export function DevilsPlanParticipantClient({
     );
   }
 
+  const bgClassName =
+    data && data.status === "QUESTION_OPEN"
+      ? ATTEMPT_BACKGROUND_CLASS[
+          getAttemptBackgroundState({
+            isMyTurn: data.isMyTurn,
+            roundStatus: data.roundStatus,
+            openStatusValue: "OPEN",
+          })
+        ]
+      : "bg-zinc-50";
+
   return (
-    <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-zinc-50 px-4 py-8">
+    <div
+      className={`relative flex flex-1 items-center justify-center overflow-hidden px-4 py-8 transition-colors duration-300 ${bgClassName}`}
+    >
       <SafetyBackdrop />
       <div className="relative flex w-full flex-col items-center gap-4">
         <p className="text-sm text-zinc-400">{quizTitle}</p>
