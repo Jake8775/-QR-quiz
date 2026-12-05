@@ -8,6 +8,7 @@ import {
   devilsPlanSetupSchema,
   type DevilsPlanSetupInput,
 } from "@/lib/validation/devilsPlan";
+import { createConfirmedGroups } from "@/lib/groupMode/createConfirmedGroups";
 import { createRoomAndRun, type ActionResult } from "./room-creation";
 
 // "새로고침" button in the round wizard -- a pure computation with no
@@ -61,12 +62,20 @@ export async function createDevilsPlanRoomAction(
     correctPoints,
     wrongPoints,
     answerVisibleToPresenter,
+    teamMode,
+    groupCount,
     rounds,
   } = parsed.data;
 
   const { data: quiz, error: quizError } = await supabase
     .from("quizzes")
-    .insert({ owner_id: user.id, title: topic, mode: "MATH_GAME", math_subgame: "DEVILS_PLAN" })
+    .insert({
+      owner_id: user.id,
+      title: topic,
+      mode: "MATH_GAME",
+      math_subgame: "DEVILS_PLAN",
+      math_game_team_mode: teamMode,
+    })
     .select("id")
     .single();
   if (quizError || !quiz) {
@@ -77,7 +86,7 @@ export async function createDevilsPlanRoomAction(
   if ("error" in created) {
     return { success: false, error: created.error };
   }
-  const { room, run } = created;
+  const { room, run, joinCode } = created;
 
   const { error: settingsError } = await supabase.from("devils_plan_settings").insert({
     run_id: run.id,
@@ -134,6 +143,17 @@ export async function createDevilsPlanRoomAction(
   });
   if (stateError) {
     return { success: false, error: "게임 상태 생성에 실패했습니다" };
+  }
+
+  // Team mode: teams are created CONFIRMED up front, same posture as
+  // TEAM mode's createTeamRoomAction -- the claim/attempt mechanic
+  // itself stays individual (any team member may claim); only final
+  // scoring adds a team average alongside individual standings.
+  if (teamMode && groupCount !== undefined) {
+    const groupsResult = await createConfirmedGroups(admin, run.id, groupCount, joinCode);
+    if (groupsResult.error) {
+      return { success: false, error: groupsResult.error };
+    }
   }
 
   revalidatePath("/admin");

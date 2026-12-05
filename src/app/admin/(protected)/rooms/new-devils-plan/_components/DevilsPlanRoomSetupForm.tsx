@@ -27,6 +27,8 @@ export function DevilsPlanRoomSetupForm() {
   const [correctPoints, setCorrectPoints] = useState(100);
   const [wrongPoints, setWrongPoints] = useState(50);
   const [answerVisibleToPresenter, setAnswerVisibleToPresenter] = useState(true);
+  const [teamMode, setTeamMode] = useState(false);
+  const [groupCount, setGroupCount] = useState(4);
 
   const [confirmedRounds, setConfirmedRounds] = useState<GeneratedRound[]>([]);
   const [draftRound, setDraftRound] = useState<GeneratedRound | null>(null);
@@ -75,6 +77,8 @@ export function DevilsPlanRoomSetupForm() {
       correctPoints,
       wrongPoints,
       answerVisibleToPresenter,
+      teamMode,
+      groupCount: teamMode ? groupCount : undefined,
       rounds: confirmedRounds,
     };
     const clientCheck = devilsPlanSetupSchema.safeParse(input);
@@ -112,6 +116,53 @@ export function DevilsPlanRoomSetupForm() {
               className="rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
             />
           </label>
+
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-zinc-700">개인전 / 팀전</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setTeamMode(false)}
+                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                  !teamMode
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                개인전
+              </button>
+              <button
+                type="button"
+                onClick={() => setTeamMode(true)}
+                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                  teamMode
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                팀전
+              </button>
+            </div>
+            {teamMode && (
+              <span className="text-xs text-zinc-400">
+                팀전에서는 개인 순위와 함께 팀 평균 점수도 보여줍니다
+              </span>
+            )}
+          </div>
+
+          {teamMode && (
+            <label className="flex flex-col gap-1">
+              <span className="text-sm text-zinc-700">조 개수</span>
+              <input
+                type="number"
+                min={2}
+                max={20}
+                value={groupCount}
+                onChange={(e) => setGroupCount(Number(e.target.value))}
+                className="w-24 rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+              />
+            </label>
+          )}
 
           <label className="flex flex-col gap-1">
             <span className="text-sm text-zinc-700">라운드 수</span>

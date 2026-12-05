@@ -36,6 +36,7 @@ export interface Database {
           title: string;
           mode: QuizMode;
           math_subgame: MathSubgame | null;
+          math_game_team_mode: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -45,6 +46,7 @@ export interface Database {
           title: string;
           mode?: QuizMode;
           math_subgame?: MathSubgame | null;
+          math_game_team_mode?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -54,6 +56,7 @@ export interface Database {
           title?: string;
           mode?: QuizMode;
           math_subgame?: MathSubgame | null;
+          math_game_team_mode?: boolean;
           created_at?: string;
           updated_at?: string;
         };

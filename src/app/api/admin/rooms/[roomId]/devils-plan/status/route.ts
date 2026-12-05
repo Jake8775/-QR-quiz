@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredAttempt } from "@/lib/devilsPlan/resolveExpiredAttempt";
 import { buildDevilsPlanStandings } from "@/lib/devilsPlan/scoreboard";
+import { buildDevilsPlanTeamScores } from "@/lib/devilsPlan/teamScoreboard";
 
 const ONLINE_THRESHOLD_MS = 30_000;
 
@@ -140,6 +141,11 @@ export async function GET(
 
   const standings = await buildDevilsPlanStandings(admin, runId, participantPayload);
   const finalStandings = state?.round_status === "GAME_FINISHED" ? standings : undefined;
+  // Team mode only -- see baseball/status/route.ts's identical comment
+  // on why [] is coerced to undefined here.
+  const teamScoresResult =
+    state?.round_status === "GAME_FINISHED" ? await buildDevilsPlanTeamScores(admin, runId) : [];
+  const teamScores = teamScoresResult.length > 0 ? teamScoresResult : undefined;
 
   return NextResponse.json({
     status: run.status,
@@ -166,5 +172,6 @@ export async function GET(
     attemptHistory,
     standings,
     finalStandings,
+    teamScores,
   });
 }

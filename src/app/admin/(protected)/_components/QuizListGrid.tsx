@@ -5,16 +5,15 @@ import { useRouter } from "next/navigation";
 import type { QuizMode } from "@/types/database.types";
 import type { QuizListItem } from "../queries";
 import { deleteQuizzesAction } from "../quizzes/actions";
+import {
+  TOP_LEVEL_ORDER,
+  TOP_LEVEL_LABEL,
+  TOP_LEVEL_MODES,
+  topLevelGameTypeOf,
+  type TopLevelGameType,
+} from "@/lib/modeGroups";
 import { QuizListActions } from "./QuizListActions";
 import { GroupModeQuizRowActions } from "./GroupModeQuizRowActions";
-
-const MODE_SECTIONS: { mode: QuizMode; title: string }[] = [
-  { mode: "NORMAL", title: "개인전" },
-  { mode: "TEAM", title: "팀전" },
-  { mode: "SOLO", title: "개인별 출제전" },
-  { mode: "GROUP", title: "조별 출제전" },
-  { mode: "MATH_GAME", title: "수학게임" },
-];
 
 const BADGE_CLASS: Record<QuizMode, string> = {
   NORMAL: "bg-zinc-100 text-zinc-600",
@@ -43,28 +42,46 @@ const BADGE_LABEL: Record<QuizMode, string> = {
 // selected quizzes have, and all their game history, are destroyed along
 // with the quiz, so a warning is added to the confirm prompt whenever the
 // selection includes a quiz with room activity.
+type TeamFilter = "ALL" | "INDIVIDUAL" | "TEAM";
+
 export function QuizListGrid({ quizzes }: { quizzes: QuizListItem[] }) {
   const router = useRouter();
+  // Still keyed by the underlying 5-value QuizMode (filtering logic is
+  // unchanged) -- ModeFilterDropdown below just renders 3 top-level
+  // checkboxes that each toggle their whole QuizMode set at once (R:
+  // 3개 유형으로 운영 -- 진행자출제전/참가자출제전/두뇌게임).
   const [selectedModes, setSelectedModes] = useState<Set<QuizMode>>(new Set());
+  const [teamFilter, setTeamFilter] = useState<TeamFilter>("ALL");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const visibleQuizzes =
-    selectedModes.size === 0
-      ? quizzes
-      : quizzes.filter((q) => selectedModes.has(q.mode));
+  const visibleQuizzes = quizzes.filter((q) => {
+    if (selectedModes.size > 0 && !selectedModes.has(q.mode)) return false;
+    if (teamFilter === "TEAM" && !q.isTeamMode) return false;
+    if (teamFilter === "INDIVIDUAL" && q.isTeamMode) return false;
+    return true;
+  });
 
-  function toggleModeFilter(mode: QuizMode) {
+  function toggleTopLevelFilter(type: TopLevelGameType) {
+    const modesInType = TOP_LEVEL_MODES[type];
     setSelectedModes((prev) => {
       const next = new Set(prev);
-      if (next.has(mode)) next.delete(mode);
-      else next.add(mode);
+      const allSelected = modesInType.every((m) => next.has(m));
+      for (const m of modesInType) {
+        if (allSelected) next.delete(m);
+        else next.add(m);
+      }
       return next;
     });
     // Switching the filter can hide already-selected quizzes -- clearing
     // the selection here avoids a hidden card getting force-deleted by
     // "선택 삭제" without the presenter seeing it in the list anymore.
+    setSelected(new Set());
+  }
+
+  function handleTeamFilterChange(next: TeamFilter) {
+    setTeamFilter(next);
     setSelected(new Set());
   }
 
@@ -112,7 +129,10 @@ export function QuizListGrid({ quizzes }: { quizzes: QuizListItem[] }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ModeFilterDropdown selectedModes={selectedModes} onToggle={toggleModeFilter} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ModeFilterDropdown selectedModes={selectedModes} onToggle={toggleTopLevelFilter} />
+          <TeamFilterDropdown value={teamFilter} onChange={handleTeamFilterChange} />
+        </div>
         {quizzes.length > 0 && (
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-1 text-xs text-zinc-500">
@@ -159,12 +179,18 @@ export function QuizListGrid({ quizzes }: { quizzes: QuizListItem[] }) {
   );
 }
 
+// 3 top-level checkboxes (진행자출제전/참가자출제전/두뇌게임) instead of the
+// 5 underlying QuizMode values -- checking one toggles its whole
+// QuizMode set at once via onToggle (see toggleTopLevelFilter).
+// selectedModes is still a Set<QuizMode> (unchanged filtering logic);
+// "checked" here just reports whether every mode in that top-level
+// type happens to be selected.
 function ModeFilterDropdown({
   selectedModes,
   onToggle,
 }: {
   selectedModes: Set<QuizMode>;
-  onToggle: (mode: QuizMode) => void;
+  onToggle: (type: TopLevelGameType) => void;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -178,12 +204,16 @@ function ModeFilterDropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
 
+  const selectedTypes = TOP_LEVEL_ORDER.filter((type) =>
+    TOP_LEVEL_MODES[type].every((m) => selectedModes.has(m)),
+  );
+
   const label =
-    selectedModes.size === 0
+    selectedTypes.length === 0
       ? "퀴즈 유형: 전체"
-      : selectedModes.size === 1
-        ? `퀴즈 유형: ${MODE_SECTIONS.find((s) => selectedModes.has(s.mode))!.title}`
-        : `퀴즈 유형: ${selectedModes.size}개 선택`;
+      : selectedTypes.length === 1
+        ? `퀴즈 유형: ${TOP_LEVEL_LABEL[selectedTypes[0]]}`
+        : `퀴즈 유형: ${selectedTypes.length}개 선택`;
 
   return (
     <div ref={containerRef} className="relative">
@@ -197,18 +227,84 @@ function ModeFilterDropdown({
       </button>
       {open && (
         <div className="absolute left-0 top-full z-10 mt-1 w-44 rounded-md border border-zinc-200 bg-white p-2 shadow-md">
-          {MODE_SECTIONS.map((section) => (
+          {TOP_LEVEL_ORDER.map((type) => (
             <label
-              key={section.mode}
+              key={type}
               className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50"
             >
               <input
                 type="checkbox"
-                checked={selectedModes.has(section.mode)}
-                onChange={() => onToggle(section.mode)}
+                checked={selectedTypes.includes(type)}
+                onChange={() => onToggle(type)}
                 className="h-3.5 w-3.5"
               />
-              {section.title}
+              {TOP_LEVEL_LABEL[type]}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Single-select radio dropdown (전체/개인전/팀전) sitting next to
+// ModeFilterDropdown -- mirrors its button+panel structure but with
+// radio buttons since 개인전/팀전/전체 are mutually exclusive, unlike the
+// mode filter's multi-select checkboxes.
+function TeamFilterDropdown({
+  value,
+  onChange,
+}: {
+  value: "ALL" | "INDIVIDUAL" | "TEAM";
+  onChange: (value: "ALL" | "INDIVIDUAL" | "TEAM") => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClickOutside(e: MouseEvent) {
+      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
+
+  const options: { value: "ALL" | "INDIVIDUAL" | "TEAM"; label: string }[] = [
+    { value: "ALL", label: "전체" },
+    { value: "INDIVIDUAL", label: "개인전" },
+    { value: "TEAM", label: "팀전" },
+  ];
+  const label = `개인전/팀전: ${options.find((o) => o.value === value)!.label}`;
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 transition-colors hover:bg-zinc-50"
+      >
+        {label}
+        <span className="text-xs text-zinc-400">{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-10 mt-1 w-36 rounded-md border border-zinc-200 bg-white p-2 shadow-md">
+          {options.map((option) => (
+            <label
+              key={option.value}
+              className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50"
+            >
+              <input
+                type="radio"
+                name="team-filter"
+                checked={value === option.value}
+                onChange={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                className="h-3.5 w-3.5"
+              />
+              {option.label}
             </label>
           ))}
         </div>
@@ -227,6 +323,7 @@ function QuizCard({
   onToggle: () => void;
 }) {
   const mode = quiz.mode;
+  const topLevel = topLevelGameTypeOf(mode);
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3">
       {/* min-h matches SOLO/GROUP's two-line badge height so this top row
@@ -240,15 +337,29 @@ function QuizCard({
           onChange={onToggle}
           className="h-3.5 w-3.5 shrink-0"
         />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="font-medium text-zinc-900">{quiz.title}</p>
           <span
             className={`whitespace-pre-line rounded-full px-2 py-0.5 text-center text-xs font-medium leading-tight ${BADGE_CLASS[mode]}`}
           >
             {BADGE_LABEL[mode]}
           </span>
+          {/* Second, independent badge (R: 생성된 방의 마커에 개인전인지
+              팀전인지 추가 정보가 있으면 좋겠네) -- topLevel's own badge
+              above already distinguishes 진행자출제전/참가자출제전/두뇌게임,
+              this one separately marks 개인전 vs 팀전 within that type. */}
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+              quiz.isTeamMode
+                ? "bg-purple-100 text-purple-700"
+                : "bg-zinc-100 text-zinc-600"
+            }`}
+          >
+            {quiz.isTeamMode ? "팀전" : "개인전"}
+          </span>
         </div>
       </div>
+      <p className="-mt-2 text-xs text-zinc-400">{TOP_LEVEL_LABEL[topLevel]}</p>
 
       {mode === "GROUP" || mode === "SOLO" || mode === "MATH_GAME" ? (
         <GroupModeQuizRowActions quizId={quiz.id} rooms={quiz.rooms} />

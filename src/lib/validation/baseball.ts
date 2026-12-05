@@ -44,6 +44,17 @@ export const baseballSetupSchema = z
       .array(baseballRoundAnswerSchema)
       .min(1, "라운드는 1개 이상이어야 합니다")
       .max(10, "라운드는 10개 이하여야 합니다"),
+    // Team mode: participants join one of groupCount teams via the
+    // same group+PIN flow TEAM/GROUP already use, and take turns one
+    // seat per team in round-robin order instead of plain join order
+    // (see startBaseballRun's teamMode branch).
+    teamMode: z.boolean(),
+    groupCount: z
+      .number()
+      .int()
+      .min(2, "조 개수는 2개 이상이어야 합니다")
+      .max(20, "조 개수는 20개 이하여야 합니다")
+      .optional(),
   })
   .refine(
     (v) =>
@@ -54,7 +65,11 @@ export const baseballSetupSchema = z
       message: "정답은 지정한 자리수만큼, 서로 다른 숫자로만 구성되어야 합니다",
       path: ["roundAnswers"],
     },
-  );
+  )
+  .refine((v) => !v.teamMode || v.groupCount !== undefined, {
+    message: "팀전에서는 조 개수를 입력해야 합니다",
+    path: ["groupCount"],
+  });
 
 export type BaseballSetupInput = z.infer<typeof baseballSetupSchema>;
 

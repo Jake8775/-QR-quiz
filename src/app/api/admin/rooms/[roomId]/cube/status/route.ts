@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredAttempt } from "@/lib/cubeGame/resolveExpiredAttempt";
 import { buildCubeStandings } from "@/lib/cubeGame/scoreboard";
+import { buildCubeTeamScores } from "@/lib/cubeGame/teamScoreboard";
 
 const ONLINE_THRESHOLD_MS = 30_000;
 
@@ -103,6 +104,11 @@ export async function GET(
 
   const standings = await buildCubeStandings(admin, runId, participantPayload);
   const finalStandings = state?.round_status === "GAME_FINISHED" ? standings : undefined;
+  // Team mode only -- see baseball/status/route.ts's identical comment
+  // on why [] is coerced to undefined here.
+  const teamScoresResult =
+    state?.round_status === "GAME_FINISHED" ? await buildCubeTeamScores(admin, runId) : [];
+  const teamScores = teamScoresResult.length > 0 ? teamScoresResult : undefined;
 
   // Shown throughout the round (not just once ROUND_FINISHED) when the
   // presenter opted into answer_visible_to_presenter at room creation --
@@ -145,5 +151,6 @@ export async function GET(
     standings,
     revealedAnswer,
     finalStandings,
+    teamScores,
   });
 }

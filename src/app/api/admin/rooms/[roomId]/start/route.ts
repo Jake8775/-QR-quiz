@@ -26,7 +26,7 @@ export async function POST(
   // rooms, so a non-owner's request simply yields no rows.
   const { data: room } = await supabase
     .from("rooms")
-    .select("id, active_run_id, quizzes(mode, math_subgame)")
+    .select("id, active_run_id, quizzes(mode, math_subgame, math_game_team_mode)")
     .eq("id", roomId)
     .maybeSingle();
   if (!room || !room.active_run_id) {
@@ -49,6 +49,15 @@ export async function POST(
   }
 
   const quiz = Array.isArray(room.quizzes) ? room.quizzes[0] : room.quizzes;
+
+  // run_questions/run_question_states only grant the owner SELECT, so the
+  // actual state transition must go through the service-role client --
+  // ownership was already proven by the RLS reads above. Created early
+  // (not just before the fallback branch) so the MATH_GAME branches
+  // below can also use it for their team-mode membership snapshot.
+  const admin = createAdminClient();
+  const isMathGameTeamMode = quiz?.mode === "MATH_GAME" && quiz.math_game_team_mode === true;
+
   if (quiz?.mode === "GROUP") {
     const result = await startGroupModeRun(supabase, run.id);
     if (result.error) {
@@ -68,6 +77,12 @@ export async function POST(
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
+    // Team mode: teams were already created CONFIRMED at room-creation
+    // time (createDevilsPlanRoomAction) -- just snapshot membership so
+    // buildCubeTeamScores-style averaging can run once the game ends.
+    if (isMathGameTeamMode) {
+      await snapshotGroupMembership(admin, run.id);
+    }
     return NextResponse.json({ ok: true });
   }
   if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "CUBE_SPATIAL") {
@@ -75,12 +90,18 @@ export async function POST(
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
+    if (isMathGameTeamMode) {
+      await snapshotGroupMembership(admin, run.id);
+    }
     return NextResponse.json({ ok: true });
   }
   if (quiz?.mode === "MATH_GAME") {
-    const result = await startBaseballRun(supabase, run.id);
+    const result = await startBaseballRun(supabase, run.id, isMathGameTeamMode);
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    if (isMathGameTeamMode) {
+      await snapshotGroupMembership(admin, run.id);
     }
     return NextResponse.json({ ok: true });
   }
@@ -98,11 +119,6 @@ export async function POST(
       { status: 409 },
     );
   }
-
-  // run_questions/run_question_states only grant the owner SELECT, so the
-  // actual state transition must go through the service-role client --
-  // ownership was already proven by the RLS reads above.
-  const admin = createAdminClient();
 
   // TEAM mode: run_questions already exist (the presenter authored them
   // directly at room-creation time, like NORMAL) -- no flattening

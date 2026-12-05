@@ -20,7 +20,7 @@ export default async function RoomPage({
 
   const { data: room } = await admin
     .from("rooms")
-    .select("active_run_id, quizzes(title, mode, math_subgame)")
+    .select("active_run_id, quizzes(title, mode, math_subgame, math_game_team_mode)")
     .eq("public_join_code", joinCode)
     .maybeSingle();
 
@@ -43,6 +43,16 @@ export default async function RoomPage({
   // unreachable for it exactly as before.
   const usesGroupJoinFlow = quiz?.mode === "GROUP" || quiz?.mode === "TEAM";
   const usesWorkspace = quiz?.mode === "GROUP" || quiz?.mode === "SOLO";
+  // MATH_GAME team mode reuses the exact same group+PIN picker as GROUP/
+  // TEAM (teams are pre-created/CONFIRMED by createBaseballRoomAction/
+  // createCubeRoomAction/createDevilsPlanRoomAction when teamMode is on
+  // -- see createConfirmedGroups), but is a separate flag from
+  // usesGroupJoinFlow because quizzes.mode is already pinned to
+  // 'MATH_GAME' and can't also be 'TEAM'. math_game_team_mode defaults
+  // to false, so this is false (and the check below is unreachable) for
+  // every existing MATH_GAME room.
+  const mathGameUsesGroupJoinFlow =
+    quiz?.mode === "MATH_GAME" && quiz.math_game_team_mode === true;
 
   const cookieStore = await cookies();
   const sessionId = cookieStore.get(PARTICIPANT_COOKIE)?.value;
@@ -59,6 +69,14 @@ export default async function RoomPage({
       .maybeSingle();
 
     if (participant) {
+      // Must run before the three MATH_GAME branches below -- a
+      // team-mode participant who hasn't picked a team yet needs the
+      // PIN picker first, exactly like GROUP/TEAM. Unreachable (always
+      // false) for every MATH_GAME room created before this feature,
+      // since math_game_team_mode defaults to false.
+      if (mathGameUsesGroupJoinFlow && !participant.group_id) {
+        return <GroupJoinFlow joinCode={joinCode} quizTitle={quizTitle} />;
+      }
       if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "DEVILS_PLAN") {
         return (
           <DevilsPlanParticipantClient

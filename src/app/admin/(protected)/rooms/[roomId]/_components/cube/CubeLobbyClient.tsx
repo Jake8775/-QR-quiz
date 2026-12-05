@@ -36,6 +36,12 @@ type CubeStatusResponse = {
   standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   revealedAnswer: number | null;
   finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
+  teamScores?: {
+    groupId: string;
+    name: string;
+    averageScore: number;
+    members: { nickname: string; totalPoints: number }[];
+  }[];
 };
 
 // Same LOBBY/QUESTION_OPEN/FINISHED polling structure as
@@ -200,7 +206,7 @@ export function CubeLobbyClient({
         <h2 className="mb-6 text-3xl font-semibold text-zinc-900 sm:text-4xl">
           게임이 종료되었습니다
         </h2>
-        <CubeWinnerBoard standings={data.finalStandings ?? []} />
+        <CubeWinnerBoard standings={data.finalStandings ?? []} teamScores={data.teamScores} />
         <GameEndActions quizId={quizId} />
       </div>
     );

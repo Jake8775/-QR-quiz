@@ -24,6 +24,12 @@ type BaseballStatusResponse = {
   roundResults: { roundIndex: number; winnerNickname: string | null }[];
   revealedAnswer: string | null;
   finalStandings?: { nickname: string; roundWins: number; rank: number }[];
+  teamScores?: {
+    groupId: string;
+    name: string;
+    averageScore: number;
+    members: { nickname: string; totalPoints: number }[];
+  }[];
 };
 
 export function BaseballLobbyClient({
@@ -188,7 +194,7 @@ export function BaseballLobbyClient({
         <h2 className="mb-6 text-3xl font-semibold text-zinc-900 sm:text-4xl">
           게임이 종료되었습니다
         </h2>
-        <BaseballWinnerBoard standings={data.finalStandings ?? []} />
+        <BaseballWinnerBoard standings={data.finalStandings ?? []} teamScores={data.teamScores} />
         <GameEndActions quizId={quizId} />
       </div>
     );

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredTurn } from "@/lib/baseballGame/resolveExpiredTurn";
 import { buildBaseballFinalStandings } from "@/lib/baseballGame/scoreboard";
+import { buildBaseballTeamScores } from "@/lib/baseballGame/teamScoreboard";
 
 const ONLINE_THRESHOLD_MS = 30_000;
 
@@ -115,6 +116,16 @@ export async function GET(
     state?.round_status === "GAME_FINISHED"
       ? await buildBaseballFinalStandings(admin, runId, participantPayload)
       : undefined;
+  // Team mode only -- an individual-mode run has no groups rows, so
+  // buildBaseballTeamScores comes back [] in that case; coerced to
+  // undefined here (not just left as []) so the lobby client's truthy
+  // check on teamScores doesn't render an empty "팀 순위" section for
+  // every ordinary individual-mode game.
+  const teamScoresResult =
+    state?.round_status === "GAME_FINISHED"
+      ? await buildBaseballTeamScores(admin, runId)
+      : [];
+  const teamScores = teamScoresResult.length > 0 ? teamScoresResult : undefined;
 
   // Only reveal the answer when the round was force-ended with no
   // winner -- see the participant-facing state route's identical
@@ -153,5 +164,6 @@ export async function GET(
     roundResults: roundResultPayload,
     revealedAnswer,
     finalStandings,
+    teamScores,
   });
 }

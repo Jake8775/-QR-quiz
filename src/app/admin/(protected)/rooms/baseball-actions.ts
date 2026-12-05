@@ -8,6 +8,7 @@ import {
   randomBaseballAnswer,
   type BaseballSetupInput,
 } from "@/lib/validation/baseball";
+import { createConfirmedGroups } from "@/lib/groupMode/createConfirmedGroups";
 import { createRoomAndRun, type ActionResult } from "./room-creation";
 
 // MATH_GAME mode, baseball sub-game: like SOLO/GROUP, the quiz+room+run
@@ -33,11 +34,17 @@ export async function createBaseballRoomAction(
       error: parsed.error.issues[0]?.message ?? "입력값이 올바르지 않습니다",
     };
   }
-  const { topic, digitCount, timeLimitSeconds, roundAnswers } = parsed.data;
+  const { topic, digitCount, timeLimitSeconds, roundAnswers, teamMode, groupCount } =
+    parsed.data;
 
   const { data: quiz, error: quizError } = await supabase
     .from("quizzes")
-    .insert({ owner_id: user.id, title: topic, mode: "MATH_GAME" })
+    .insert({
+      owner_id: user.id,
+      title: topic,
+      mode: "MATH_GAME",
+      math_game_team_mode: teamMode,
+    })
     .select("id")
     .single();
   if (quizError || !quiz) {
@@ -48,7 +55,7 @@ export async function createBaseballRoomAction(
   if ("error" in created) {
     return { success: false, error: created.error };
   }
-  const { room, run } = created;
+  const { room, run, joinCode } = created;
 
   const { error: settingsError } = await supabase.from("baseball_settings").insert({
     run_id: run.id,
@@ -91,6 +98,18 @@ export async function createBaseballRoomAction(
   });
   if (stateError) {
     return { success: false, error: "게임 상태 생성에 실패했습니다" };
+  }
+
+  // Team mode: teams are created CONFIRMED up front, same posture as
+  // TEAM mode's createTeamRoomAction -- there's no member-authored
+  // content to review here either, so the room is start-ready
+  // immediately. startBaseballRun assigns seat_number by team-
+  // interleaved round-robin once the presenter actually starts.
+  if (teamMode && groupCount !== undefined) {
+    const groupsResult = await createConfirmedGroups(admin, run.id, groupCount, joinCode);
+    if (groupsResult.error) {
+      return { success: false, error: groupsResult.error };
+    }
   }
 
   revalidatePath("/admin");

@@ -1,14 +1,26 @@
 "use client";
 
 import { CubeStandingsList } from "./CubeStandingsList";
+import { GroupRankingList } from "../GroupRankingList";
+
+type GroupScoreRow = {
+  groupId: string;
+  name: string;
+  averageScore: number;
+  members: { nickname: string; totalPoints: number }[];
+};
 
 // Final screen: the top-scorer(s) get a big gold-medal card (tied
 // winners all shown), then the full standings below. Same structure as
-// DevilsPlanWinnerBoard.
+// DevilsPlanWinnerBoard. Team mode additionally shows team-average
+// points alongside individual standings, same 2-column layout as
+// LobbyClient.tsx's FINISHED screen for GROUP/TEAM.
 export function CubeWinnerBoard({
   standings,
+  teamScores,
 }: {
   standings: { nickname: string; totalPoints: number; rank: number }[];
+  teamScores?: GroupScoreRow[];
 }) {
   const topPoints = standings[0]?.totalPoints ?? 0;
   const winners = standings.filter((s) => s.totalPoints === topPoints && topPoints > 0);
@@ -23,9 +35,22 @@ export function CubeWinnerBoard({
         <p className="text-lg text-yellow-700">{topPoints}점</p>
       </div>
 
-      <div className="w-full max-w-md">
-        <p className="mb-2 text-center text-sm font-medium text-zinc-500">전체 순위</p>
-        <CubeStandingsList standings={standings} />
+      <div className={teamScores ? "grid w-full max-w-4xl grid-cols-1 gap-8 lg:grid-cols-2" : "w-full max-w-md"}>
+        <div className="flex flex-col gap-2">
+          {teamScores && (
+            <p className="text-center text-sm font-medium text-zinc-500">개인 순위</p>
+          )}
+          {!teamScores && (
+            <p className="mb-2 text-center text-sm font-medium text-zinc-500">전체 순위</p>
+          )}
+          <CubeStandingsList standings={standings} />
+        </div>
+        {teamScores && (
+          <div className="flex flex-col gap-2">
+            <p className="text-center text-sm font-medium text-zinc-500">팀 순위</p>
+            <GroupRankingList groups={teamScores} />
+          </div>
+        )}
       </div>
     </div>
   );

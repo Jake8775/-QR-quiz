@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generateGroupPin } from "@/lib/groupMode/pin";
+import { createConfirmedGroups } from "@/lib/groupMode/createConfirmedGroups";
 import { teamRoomCreateSchema, type TeamRoomCreateInput } from "@/lib/validation/team";
 import {
   createRoomAndRun,
@@ -72,26 +72,9 @@ export async function createTeamRoomAction(
   // there is no member-authored content to review, so this room is
   // start-ready as soon as the presenter likes (GroupModeLobbyDashboard's
   // "모든 조 확정" gate is already satisfied).
-  for (let i = 1; i <= groupCount; i++) {
-    let pin = "";
-    let groupCreated = false;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      pin = generateGroupPin();
-      if (pin === joinCode) continue;
-      const { error } = await admin
-        .from("groups")
-        .insert({ run_id: run.id, name: `${i}조`, pin, status: "CONFIRMED" });
-      if (!error) {
-        groupCreated = true;
-        break;
-      }
-      if (error.code !== "23505") {
-        return { success: false, error: "조 생성에 실패했습니다" };
-      }
-    }
-    if (!groupCreated) {
-      return { success: false, error: "조 PIN 생성에 실패했습니다. 다시 시도해주세요" };
-    }
+  const groupsResult = await createConfirmedGroups(admin, run.id, groupCount, joinCode);
+  if (groupsResult.error) {
+    return { success: false, error: groupsResult.error };
   }
 
   revalidatePath("/admin");

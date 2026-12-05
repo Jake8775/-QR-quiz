@@ -43,34 +43,22 @@ export default async function AdminHomePage() {
         <h1 className="text-lg font-semibold text-zinc-900">내 퀴즈</h1>
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/admin/quizzes/new"
+            href="/admin/quizzes/new-unified"
             className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
           >
-            개인전
+            진행자 출제전
           </Link>
           <Link
-            href="/admin/quizzes/new-team"
+            href="/admin/rooms/new-participant-authored"
             className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
           >
-            팀전
-          </Link>
-          <Link
-            href="/admin/rooms/new-solo"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
-          >
-            개인별 출제전
-          </Link>
-          <Link
-            href="/admin/rooms/new-group"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
-          >
-            조별 출제전
+            참가자 출제전
           </Link>
           <Link
             href="/admin/rooms/new-math-game"
             className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
           >
-            수학게임
+            두뇌 게임
           </Link>
         </div>
       </div>

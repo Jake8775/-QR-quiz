@@ -18,6 +18,12 @@ export type QuizListItem = {
   id: string;
   title: string;
   mode: QuizMode;
+  // TEAM/GROUP are inherently team mode; MATH_GAME's team-ness is a
+  // second, independent axis (quizzes.math_game_team_mode) since mode
+  // itself is already pinned to 'MATH_GAME' for all three sub-games --
+  // computed once here so the list UI never has to know about that
+  // extra column.
+  isTeamMode: boolean;
   questionCount: number;
   rooms: RoomSummary[];
 };
@@ -41,7 +47,7 @@ export async function loadQuizListForOwner(): Promise<QuizListItem[]> {
   const { data: quizzes } = await supabase
     .from("quizzes")
     .select(
-      `id, title, mode, questions(count),
+      `id, title, mode, math_game_team_mode, questions(count),
        rooms(id, public_join_code, created_at,
          quiz_runs!quiz_runs_room_id_fkey(status, participants(count)))`,
     )
@@ -78,6 +84,8 @@ export async function loadQuizListForOwner(): Promise<QuizListItem[]> {
       id: quiz.id,
       title: quiz.title,
       mode: quiz.mode,
+      isTeamMode:
+        quiz.mode === "TEAM" || quiz.mode === "GROUP" || quiz.math_game_team_mode === true,
       questionCount: quiz.questions?.[0]?.count ?? 0,
       rooms,
     };

@@ -1,8 +1,8 @@
 import "server-only";
-import { randomInt } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { openQuestion } from "@/lib/runEngine/openQuestion";
 import { isSlotComplete } from "@/lib/groupMode/slotDraft";
+import { shuffle } from "@/lib/shuffle";
 import type { createClient } from "@/lib/supabase/server";
 
 type Slot = {
@@ -13,18 +13,6 @@ type Slot = {
   options: unknown;
   correct_option_temp_id: string | null;
 };
-
-// Fisher-Yates using crypto.randomInt, consistent with the rest of this
-// codebase's style (joinCode.ts, group PIN generation) -- cryptographic
-// unpredictability isn't actually required here, just a plain shuffle.
-function shuffle<T>(items: T[]): T[] {
-  const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = randomInt(0, i + 1);
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
 
 // Snapshot membership now, at game start -- members leaving/
 // disconnecting mid-game must not change the authoring-group display or

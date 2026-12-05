@@ -36,6 +36,12 @@ type DevilsPlanStatusResponse = {
   attemptHistory: DevilsPlanAttemptRow[];
   standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
+  teamScores?: {
+    groupId: string;
+    name: string;
+    averageScore: number;
+    members: { nickname: string; totalPoints: number }[];
+  }[];
 };
 
 export function DevilsPlanLobbyClient({
@@ -199,7 +205,7 @@ export function DevilsPlanLobbyClient({
         <h2 className="mb-6 text-3xl font-semibold text-zinc-900 sm:text-4xl">
           게임이 종료되었습니다
         </h2>
-        <DevilsPlanWinnerBoard standings={data.finalStandings ?? []} />
+        <DevilsPlanWinnerBoard standings={data.finalStandings ?? []} teamScores={data.teamScores} />
         <GameEndActions quizId={quizId} />
       </div>
     );

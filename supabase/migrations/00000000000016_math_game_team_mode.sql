@@ -1,0 +1,14 @@
+-- MATH_GAME team mode: baseball/cube/devils-plan can now all support a
+-- team variant, reusing the exact groups/participants.group_id/PIN
+-- flow that GROUP/TEAM already proved out -- no new group-membership
+-- machinery, no touch to quiz_runs' status machine or any of the
+-- baseball/cube/devils_plan_game_state tables.
+--
+-- quizzes.mode stays at its existing 5 values (NORMAL/GROUP/TEAM/SOLO/
+-- MATH_GAME) -- MATH_GAME's "team or not" is a second, independent
+-- axis that mode alone can't carry (mode is already pinned to
+-- 'MATH_GAME' for all three sub-games), so it gets its own column
+-- instead of growing the mode enum further. Purely additive with a
+-- safe default: every existing quiz (of any mode) backfills to false,
+-- so no existing room's behavior changes.
+alter table quizzes add column math_game_team_mode boolean not null default false;
