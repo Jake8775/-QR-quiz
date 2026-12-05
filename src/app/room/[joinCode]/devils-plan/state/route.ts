@@ -112,10 +112,14 @@ export async function GET(
           .map((a) => ({ displayExpression: a.display_expression }))
       : [];
 
+  // Scoped to the current round only -- attemptHistory is a per-round
+  // scratch log (R: 2라운드 이상일 때 이전 라운드 시도기록은 CLEAR), not a
+  // cumulative one across the whole run.
   const { data: attempts } = await admin
     .from("devils_plan_attempts")
     .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
     .eq("run_id", runId)
+    .eq("round_index", currentRoundIndex)
     .order("submitted_at", { ascending: true });
 
   const attemptHistory = (attempts ?? []).map((a) => ({

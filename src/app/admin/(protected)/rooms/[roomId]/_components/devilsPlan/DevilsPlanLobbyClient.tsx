@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { JoinQr } from "../JoinQr";
+import { GameEndActions } from "../GameEndActions";
 import { DevilsPlanProgressDashboard } from "./DevilsPlanProgressDashboard";
 import { DevilsPlanWinnerBoard } from "./DevilsPlanWinnerBoard";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
@@ -33,16 +33,18 @@ type DevilsPlanStatusResponse = {
   revealedCombos: { displayExpression: string; cellIndexOptions: number[][]; foundByNickname: string | null }[];
   unsolvedCombos: { displayExpression: string }[];
   attemptHistory: DevilsPlanAttemptRow[];
-  standings: { participantId: string; nickname: string; totalPoints: number }[];
-  finalStandings?: { nickname: string; totalPoints: number }[];
+  standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
+  finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
 };
 
 export function DevilsPlanLobbyClient({
   roomId,
+  quizId,
   joinUrl,
   quizTitle,
 }: {
   roomId: string;
+  quizId: string;
   joinUrl: string;
   quizTitle: string;
 }) {
@@ -196,12 +198,7 @@ export function DevilsPlanLobbyClient({
           게임이 종료되었습니다
         </h2>
         <DevilsPlanWinnerBoard standings={data.finalStandings ?? []} />
-        <Link
-          href="/admin"
-          className="mt-8 rounded-md bg-zinc-900 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
-        >
-          방 목록으로 돌아가기
-        </Link>
+        <GameEndActions quizId={quizId} />
       </div>
     );
   }

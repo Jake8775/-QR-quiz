@@ -26,7 +26,8 @@ type BaseballStateResponse = {
   roundCount: number;
   guessHistory: BaseballGuessRow[];
   roundResults: { roundIndex: number; winnerNickname: string | null }[];
-  finalStandings?: { nickname: string; roundWins: number }[];
+  revealedAnswer: string | null;
+  finalStandings?: { nickname: string; roundWins: number; rank: number }[];
 };
 
 export function BaseballParticipantClient({
@@ -146,6 +147,12 @@ export function BaseballParticipantClient({
           isMyTurn={data.isMyTurn}
           currentTurnNickname={data.currentTurnNickname}
           roundStatus={data.roundStatus}
+          roundWinnerNickname={
+            data.roundResults.find((r) => r.roundIndex === data.currentRoundIndex)
+              ?.winnerNickname ?? null
+          }
+          revealedAnswer={data.revealedAnswer}
+          isLastRound={data.currentRoundIndex + 1 >= data.roundCount}
           digitCount={data.digitCount}
           onSubmitGuess={handleSubmitGuess}
           submitting={submitting}

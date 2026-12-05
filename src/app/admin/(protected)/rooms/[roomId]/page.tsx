@@ -34,6 +34,7 @@ export default async function RoomLobbyPage({
     return (
       <DevilsPlanLobbyClient
         roomId={room.id}
+        quizId={room.quizId}
         joinUrl={joinUrl}
         quizTitle={room.quizTitle}
       />
@@ -43,6 +44,7 @@ export default async function RoomLobbyPage({
     return (
       <CubeLobbyClient
         roomId={room.id}
+        quizId={room.quizId}
         joinUrl={joinUrl}
         quizTitle={room.quizTitle}
       />
@@ -52,6 +54,7 @@ export default async function RoomLobbyPage({
     return (
       <BaseballLobbyClient
         roomId={room.id}
+        quizId={room.quizId}
         joinUrl={joinUrl}
         quizTitle={room.quizTitle}
       />
@@ -61,6 +64,7 @@ export default async function RoomLobbyPage({
   return (
     <LobbyClient
       roomId={room.id}
+      quizId={room.quizId}
       joinUrl={joinUrl}
       quizTitle={room.quizTitle}
     />

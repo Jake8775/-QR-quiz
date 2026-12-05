@@ -9,10 +9,10 @@ import type { CubeGameState } from "./resolveExpiredAttempt";
 // below) -- same two-phase pattern as devils-plan's finishRound/
 // advanceRound split (R: 진행자가 버튼 눌러야 다음문제로 넘어가거나
 // 최종순위로 가거나 해야된다, applied uniformly across every MATH_GAME
-// sub-game). Unlike devils-plan, there's nothing to reveal here: the
-// correct count stays hidden even now (R4 holds through round end,
-// not just during it) -- this function has no "unsolved answers"
-// concept at all, a cube round only ever has the one number.
+// sub-game). correct_answer itself isn't touched here -- the state/
+// status routes read cube_round_secrets directly once round_status is
+// ROUND_FINISHED (R: 진행자가 강제종료하면 정답을 공개해줄 수 있어야
+// 함), regardless of whether this was a win or a presenter force-skip.
 export async function finishRound(
   admin: ReturnType<typeof createAdminClient>,
   runId: string,

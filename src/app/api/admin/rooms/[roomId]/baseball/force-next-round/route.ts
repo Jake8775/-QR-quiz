@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { casUpdateGameState } from "@/lib/baseballGame/casUpdateGameState";
+import { advanceRound } from "@/lib/baseballGame/advanceRound";
 
-// Presenter-only: the second click of the two-phase last-round-end
-// flow (R: 마지막 문제 맞추면 진행자가 순위보기 버튼 눌러야 순위를 봐야지,
-// applied uniformly across every MATH_GAME sub-game). guess/route.ts's
-// last-round branch only marks ROUND_FINISHED; this is what actually
-// flips quiz_runs.status to FINISHED so the presenter's and every
-// participant's screen moves on to the final standings.
+// Presenter-only: "다음 라운드로" / "최종 순위 보기" -- the second half of
+// the two-phase round-end flow guess/route.ts's finishRound starts.
+// Unlike devils-plan/cube, baseball has no presenter-initiated "skip
+// this round early" concept (a round only ends when someone actually
+// wins or times out), so this route only ever advances a round that's
+// already ROUND_FINISHED -- it never calls finishRound itself.
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ roomId: string }> },
@@ -37,14 +37,25 @@ export async function POST(
     .maybeSingle();
   if (!run || run.status !== "QUESTION_OPEN") {
     return NextResponse.json(
-      { error: "지금은 게임을 종료할 수 없습니다" },
+      { error: "지금은 다음 라운드로 넘길 수 없습니다" },
       { status: 409 },
     );
   }
 
+  const { data: settings } = await supabase
+    .from("baseball_settings")
+    .select("round_count")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (!settings) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+
   const { data: state } = await supabase
     .from("baseball_game_state")
-    .select("run_id, round_status, status_version")
+    .select(
+      "run_id, current_round_index, round_status, current_turn_participant_id, turn_claimed_at, turn_expires_at, status_version",
+    )
     .eq("run_id", runId)
     .maybeSingle();
   if (!state) {
@@ -52,27 +63,16 @@ export async function POST(
   }
   if (state.round_status !== "ROUND_FINISHED") {
     return NextResponse.json(
-      { error: "아직 게임을 종료할 수 없습니다" },
+      { error: "아직 다음 라운드로 넘길 수 없습니다" },
       { status: 409 },
     );
   }
 
   const admin = createAdminClient();
-
-  const result = await casUpdateGameState(admin, runId, state.status_version, () => ({
-    round_status: "GAME_FINISHED",
-  }));
-  if (!result.ok) {
-    return NextResponse.json(
-      { error: "다른 요청과 충돌했습니다. 다시 시도해주세요" },
-      { status: 409 },
-    );
+  const result = await advanceRound(admin, runId, state, settings.round_count);
+  if (result.error) {
+    return NextResponse.json({ error: result.error }, { status: 500 });
   }
-
-  await admin
-    .from("quiz_runs")
-    .update({ status: "FINISHED", finished_at: new Date().toISOString() })
-    .eq("id", runId);
 
   return NextResponse.json({ ok: true });
 }

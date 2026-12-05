@@ -18,14 +18,21 @@
 // like they were floating with nothing under them even though the
 // underlying data always respects gravity (verified: front/side's
 // per-column monotonicity in k structurally prevents computeMaxCount/
-// computeMinCount from producing a floating cube). topView has no
-// height axis at all ([i][j], both floor-plane coordinates) so it's
-// unaffected and rendered as-is.
+// computeMinCount from producing a floating cube).
 //
 // Fix: for front/side, iterate the display rows top-to-bottom as
 // k = n-1 .. 0 (so increasing height goes up the screen, floor k=0
 // lands on the bottom row) and columns left-to-right as the
 // grid's first index (the actual horizontal position).
+//
+// topView has no height axis ([i][j], both floor-plane coordinates),
+// but it still has its own axis bug: it was drawn as display-row=j,
+// display-col=i, which doesn't match what "본 큐브"(looking straight
+// down the Z axis per the user's XYZ definition) actually looks like
+// -- verified against a user-provided 2x2x2 example (cubes at
+// i=0,j=0 and i=1,j=0 only) where the correct top-down picture is two
+// cells stacked in the SAME column (vertical), not side-by-side in
+// the same row. That requires display-row=i, display-col=j.
 export function ProjectionGrid({
   label,
   grid,
@@ -47,8 +54,12 @@ export function ProjectionGrid({
   // Build display rows top-to-bottom; for the height-axis views that
   // means row 0 of the *display* is height n-1, row n-1 is height 0.
   const displayRows = Array.from({ length: n }, (_, displayRow) => {
-    const height = hasHeightAxis ? n - 1 - displayRow : displayRow;
-    return Array.from({ length: n }, (_, col) => grid[col][height]);
+    if (hasHeightAxis) {
+      const height = n - 1 - displayRow;
+      return Array.from({ length: n }, (_, col) => grid[col][height]);
+    }
+    // top view: grid is [i][j] -- display row is i, display col is j.
+    return Array.from({ length: n }, (_, col) => grid[displayRow][col]);
   });
 
   return (
@@ -63,7 +74,7 @@ export function ProjectionGrid({
             <div
               key={`${r}-${c}`}
               className={`aspect-square rounded-sm ${borderWidthClassName} ${
-                cell === 1 ? "border-zinc-700 bg-zinc-700" : "border-zinc-200 bg-zinc-50"
+                cell === 1 ? "border-blue-500 bg-blue-500" : "border-zinc-200 bg-zinc-50"
               }`}
             />
           )),

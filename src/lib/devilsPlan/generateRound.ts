@@ -41,15 +41,26 @@ function applyOperator(left: number, op: Operator, right: number): number {
 
 // The first cell in a combo contributes only its number (its own
 // operator is discarded, matching the VBA original where the leading
-// term never carries a +/-/×/÷ prefix) -- left-to-right evaluation, no
-// operator precedence, exactly like the Excel formula string it mirrors.
+// term never carries a +/-/×/÷ prefix).
 export function buildExpression(terms: Term[], cellIndices: [number, number, number]): string {
   const [i, j, k] = cellIndices;
   return `${terms[i].number}${terms[j].operator}${terms[j].number}${terms[k].operator}${terms[k].number}`;
 }
 
+const isMultiplicative = (op: Operator) => op === "*" || op === "/";
+
+// Standard math operator precedence (×÷ before +-), not left-to-right
+// evaluation -- R: "곱하기/나누기를 먼저 계산"하는 일반 수학 규칙. The only
+// case this differs from plain left-to-right is num_i op_j (num_j op_k
+// num_k) where op_j is +/- and op_k is ×/÷ (e.g. 11+15÷5): every other
+// operator combination (both +/-, both ×/÷, or op_j ×/÷ with op_k +/-)
+// evaluates the same either way.
 function evaluateExpression(terms: Term[], cellIndices: [number, number, number]): number {
   const [i, j, k] = cellIndices;
+  if (!isMultiplicative(terms[j].operator) && isMultiplicative(terms[k].operator)) {
+    const jk = applyOperator(terms[j].number, terms[k].operator, terms[k].number);
+    return applyOperator(terms[i].number, terms[j].operator, jk);
+  }
   const afterJ = applyOperator(terms[i].number, terms[j].operator, terms[j].number);
   return applyOperator(afterJ, terms[k].operator, terms[k].number);
 }

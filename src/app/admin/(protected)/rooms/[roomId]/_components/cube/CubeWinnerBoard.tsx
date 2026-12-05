@@ -8,7 +8,7 @@ import { CubeStandingsList } from "./CubeStandingsList";
 export function CubeWinnerBoard({
   standings,
 }: {
-  standings: { nickname: string; totalPoints: number }[];
+  standings: { nickname: string; totalPoints: number; rank: number }[];
 }) {
   const topPoints = standings[0]?.totalPoints ?? 0;
   const winners = standings.filter((s) => s.totalPoints === topPoints && topPoints > 0);

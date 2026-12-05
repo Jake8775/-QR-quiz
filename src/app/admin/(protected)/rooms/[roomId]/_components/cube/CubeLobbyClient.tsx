@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { JoinQr } from "../JoinQr";
+import { GameEndActions } from "../GameEndActions";
 import { CubeProgressDashboard } from "./CubeProgressDashboard";
 import { CubeWinnerBoard } from "./CubeWinnerBoard";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
@@ -32,18 +32,21 @@ type CubeStatusResponse = {
   sideView: number[][] | null;
   topView: number[][] | null;
   attemptHistory: CubeAttemptRow[];
-  standings: { participantId: string; nickname: string; totalPoints: number }[];
-  finalStandings?: { nickname: string; totalPoints: number }[];
+  standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
+  revealedAnswer: number | null;
+  finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
 };
 
 // Same LOBBY/QUESTION_OPEN/FINISHED polling structure as
 // DevilsPlanLobbyClient -- 1s interval.
 export function CubeLobbyClient({
   roomId,
+  quizId,
   joinUrl,
   quizTitle,
 }: {
   roomId: string;
+  quizId: string;
   joinUrl: string;
   quizTitle: string;
 }) {
@@ -183,6 +186,7 @@ export function CubeLobbyClient({
           topView={data.topView}
           attemptHistory={data.attemptHistory}
           standings={data.standings}
+          revealedAnswer={data.revealedAnswer}
           onForceNextRound={() => callAction("cube/force-next-round")}
           submitting={submitting}
         />
@@ -195,12 +199,7 @@ export function CubeLobbyClient({
           게임이 종료되었습니다
         </h2>
         <CubeWinnerBoard standings={data.finalStandings ?? []} />
-        <Link
-          href="/admin"
-          className="mt-8 rounded-md bg-zinc-900 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
-        >
-          방 목록으로 돌아가기
-        </Link>
+        <GameEndActions quizId={quizId} />
       </div>
     );
   }

@@ -6,6 +6,7 @@ import { resolveExpiredTurn } from "@/lib/baseballGame/resolveExpiredTurn";
 import { nextSeatParticipantId } from "@/lib/baseballGame/turnOrder";
 import { buildActiveTurnFields } from "@/lib/baseballGame/turnAssignment";
 import { casUpdateGameState } from "@/lib/baseballGame/casUpdateGameState";
+import { finishRound } from "@/lib/baseballGame/advanceRound";
 import { computeStrikeBall } from "@/lib/baseballGame/judge";
 import { guessSchema } from "@/lib/validation/baseball";
 
@@ -150,36 +151,17 @@ export async function POST(
     return NextResponse.json({ error: "라운드 결과 저장에 실패했습니다" }, { status: 500 });
   }
 
+  // Every round now stops at ROUND_FINISHED, win or last-round alike
+  // (R: 한 라운드 끝나고 다음 라운드 가는게 헷갈려 -- 라운드 끝나고 순위
+  // 보여주고 다음 라운드 넘어가는 방식), matching devils-plan/cube's
+  // two-phase pattern. The presenter's explicit "다음 라운드로"/"최종
+  // 순위 보기" click (force-next-round route) is what actually advances
+  // past it -- isLastRound is decided there, not here.
+  const finishResult = await finishRound(admin, runId, state);
+  if (finishResult.error) {
+    return NextResponse.json({ error: finishResult.error }, { status: 500 });
+  }
+
   const isLastRound = state.current_round_index + 1 >= settings.round_count;
-  const nextTurnHolder = await nextSeatParticipantId(admin, runId, participant.id);
-
-  if (isLastRound) {
-    // Mark ROUND_FINISHED but do NOT flip quiz_runs.status to FINISHED
-    // yet -- the presenter must click "최종 순위 보기" to actually get
-    // there (two-phase round end, same pattern as devils-plan/cube:
-    // R: 마지막 문제 맞추면 진행자가 순위보기 버튼 눌러야 순위를 봐야지).
-    // Only the LAST round gets this extra click; every earlier round
-    // still advances straight to the next one below, since baseball has
-    // no "unsolved answers to reveal" step worth pausing on mid-game.
-    const finishResult = await casUpdateGameState(admin, runId, state.status_version, () => ({
-      round_status: "ROUND_FINISHED",
-      current_turn_participant_id: null,
-      turn_claimed_at: null,
-      turn_expires_at: null,
-    }));
-    if (!finishResult.ok) {
-      return NextResponse.json({ error: "게임 종료 처리에 실패했습니다" }, { status: 500 });
-    }
-    return NextResponse.json({ ok: true, ...result, isWin: true, gameFinished: true });
-  }
-
-  const nextRoundResult = await casUpdateGameState(admin, runId, state.status_version, () => ({
-    current_round_index: state.current_round_index + 1,
-    ...buildActiveTurnFields(nextTurnHolder, settings.time_limit_seconds),
-  }));
-  if (!nextRoundResult.ok) {
-    return NextResponse.json({ error: "다음 라운드 전환에 실패했습니다" }, { status: 500 });
-  }
-
-  return NextResponse.json({ ok: true, ...result, isWin: true, gameFinished: false });
+  return NextResponse.json({ ok: true, ...result, isWin: true, gameFinished: isLastRound });
 }

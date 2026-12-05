@@ -8,7 +8,7 @@ import { DevilsPlanRevealedAnswersList } from "@/components/devilsPlan/DevilsPla
 import { DevilsPlanLiveGrid } from "./DevilsPlanLiveGrid";
 
 type Term = { operator: "+" | "-" | "*" | "/"; number: number };
-type Standing = { participantId: string; nickname: string; totalPoints: number };
+type Standing = { participantId: string; nickname: string; totalPoints: number; rank: number };
 
 // Presenter-only, desktop-only screen -- always 2 columns (320px fixed
 // grid column + flexible right column), no responsive 1-column

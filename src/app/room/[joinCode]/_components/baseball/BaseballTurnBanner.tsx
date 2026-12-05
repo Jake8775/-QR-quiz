@@ -11,6 +11,9 @@ export function BaseballTurnBanner({
   isMyTurn,
   currentTurnNickname,
   roundStatus,
+  roundWinnerNickname,
+  revealedAnswer,
+  isLastRound,
   digitCount,
   onSubmitGuess,
   submitting,
@@ -19,6 +22,9 @@ export function BaseballTurnBanner({
   isMyTurn: boolean;
   currentTurnNickname: string | null;
   roundStatus: "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
+  roundWinnerNickname: string | null;
+  revealedAnswer: string | null;
+  isLastRound: boolean;
   digitCount: number;
   onSubmitGuess: (guess: string) => void;
   submitting: boolean;
@@ -47,8 +53,18 @@ export function BaseballTurnBanner({
   if (roundStatus === "ROUND_FINISHED") {
     return (
       <div className="flex flex-col items-center gap-1">
-        <p className="text-lg font-semibold text-zinc-900">마지막 라운드 종료</p>
-        <p className="text-sm text-zinc-500">진행자가 순위를 보여주면 이어서 진행됩니다.</p>
+        <p className="text-lg font-semibold text-zinc-900">
+          {isLastRound ? "마지막 라운드 종료" : "라운드 종료"}
+        </p>
+        {roundWinnerNickname && (
+          <p className="text-base text-zinc-700">🏆 {roundWinnerNickname}님 승리</p>
+        )}
+        {revealedAnswer && (
+          <p className="text-lg font-bold text-blue-700">정답: {revealedAnswer}</p>
+        )}
+        <p className="text-sm text-zinc-500">
+          진행자가 {isLastRound ? "순위를 보여주면" : "다음 라운드로 넘기면"} 이어서 진행됩니다.
+        </p>
       </div>
     );
   }

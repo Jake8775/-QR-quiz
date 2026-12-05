@@ -8,6 +8,7 @@ import { RankingList } from "./RankingList";
 import { ReactionOverlay } from "./ReactionOverlay";
 import { GroupModeLobbyDashboard } from "./GroupModeLobbyDashboard";
 import { GroupRankingList } from "./GroupRankingList";
+import { GameEndActions } from "./GameEndActions";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 
 type Participant = { id: string; nickname: string; online: boolean };
@@ -92,10 +93,12 @@ type GroupsResponse = {
 
 export function LobbyClient({
   roomId,
+  quizId,
   joinUrl,
   quizTitle,
 }: {
   roomId: string;
+  quizId: string;
   joinUrl: string;
   quizTitle: string;
 }) {
@@ -357,6 +360,9 @@ export function LobbyClient({
             </div>
           )}
         </div>
+        {(data.mode === "SOLO" || data.mode === "GROUP") && (
+          <GameEndActions quizId={quizId} />
+        )}
       </div>
     );
   }

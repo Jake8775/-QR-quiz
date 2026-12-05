@@ -30,7 +30,8 @@ type CubeStateResponse = {
   sideView: number[][] | null;
   topView: number[][] | null;
   attemptHistory: CubeAttemptRow[];
-  finalStandings?: { nickname: string; totalPoints: number }[];
+  revealedAnswer: number | null;
+  finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
 };
 
 export function CubeParticipantClient({
@@ -171,6 +172,9 @@ export function CubeParticipantClient({
         {data.roundStatus === "ROUND_FINISHED" && (
           <div className="flex flex-col items-center gap-1">
             <p className="text-base font-semibold text-zinc-900">라운드 종료</p>
+            {data.revealedAnswer !== null && (
+              <p className="text-lg font-bold text-blue-700">정답: {data.revealedAnswer}개</p>
+            )}
             <p className="text-sm text-zinc-500">진행자가 다음으로 넘어가면 이어서 진행됩니다.</p>
           </div>
         )}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveExpiredTurn } from "@/lib/baseballGame/resolveExpiredTurn";
+import { buildBaseballFinalStandings } from "@/lib/baseballGame/scoreboard";
 
 const ONLINE_THRESHOLD_MS = 30_000;
 
@@ -76,10 +77,15 @@ export async function GET(
   }));
   const nicknameById = new Map(participantPayload.map((p) => [p.id, p.nickname]));
 
+  // Scoped to the current round only -- guessHistory is a per-round
+  // scratch log (R: 2라운드 이상일 때 이전 라운드 시도기록은 CLEAR), not a
+  // cumulative one across the whole run (roundResults below is the
+  // intentionally cumulative one -- past round winners stay visible).
   const { data: guesses } = await supabase
     .from("baseball_guesses")
     .select("round_index, participant_id, guess, strikes, balls, outs, is_timeout, submitted_at")
     .eq("run_id", runId)
+    .eq("round_index", state?.current_round_index ?? 0)
     .order("submitted_at", { ascending: true });
 
   const guessHistory = (guesses ?? []).map((g) => ({
@@ -105,19 +111,27 @@ export async function GET(
       : null,
   }));
 
-  let finalStandings:
-    | { nickname: string; roundWins: number }[]
-    | undefined;
-  if (state?.round_status === "GAME_FINISHED") {
-    const wins = new Map<string, number>();
-    for (const p of participantPayload) wins.set(p.id, 0);
-    for (const r of roundResults ?? []) {
-      if (!r.winner_participant_id) continue;
-      wins.set(r.winner_participant_id, (wins.get(r.winner_participant_id) ?? 0) + 1);
-    }
-    finalStandings = participantPayload
-      .map((p) => ({ nickname: p.nickname, roundWins: wins.get(p.id) ?? 0 }))
-      .sort((a, b) => b.roundWins - a.roundWins);
+  const finalStandings =
+    state?.round_status === "GAME_FINISHED"
+      ? await buildBaseballFinalStandings(admin, runId, participantPayload)
+      : undefined;
+
+  // Only reveal the answer when the round was force-ended with no
+  // winner -- see the participant-facing state route's identical
+  // comment for why (R: 진행자가 강제종료하면 정답을 공개해줄 수 있어야
+  // 함, 데블스플랜/큐브와 동일하게 적용).
+  let revealedAnswer: string | null = null;
+  const currentRoundHasWinner = (roundResults ?? []).some(
+    (r) => r.round_index === (state?.current_round_index ?? 0) && r.winner_participant_id,
+  );
+  if (state?.round_status === "ROUND_FINISHED" && !currentRoundHasWinner) {
+    const { data: answerRow } = await admin
+      .from("baseball_round_answers")
+      .select("answer")
+      .eq("run_id", runId)
+      .eq("round_index", state.current_round_index)
+      .maybeSingle();
+    revealedAnswer = answerRow?.answer ?? null;
   }
 
   return NextResponse.json({
@@ -137,6 +151,7 @@ export async function GET(
     turnExpiresAt: state?.turn_expires_at ?? null,
     guessHistory,
     roundResults: roundResultPayload,
+    revealedAnswer,
     finalStandings,
   });
 }

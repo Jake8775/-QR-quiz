@@ -7,10 +7,12 @@ import { buildCubeStandings } from "@/lib/cubeGame/scoreboard";
 const ONLINE_THRESHOLD_MS = 30_000;
 
 // Presenter poll, 1s interval (matches devils-plan/status's cadence).
-// Unlike devils-plan's status route, correct_answer is NEVER read here
-// at all -- cube_round_secrets is zero-RLS and this route has no
-// reason to touch it, which is itself the enforcement of R4 (진행자
-// 화면에도 정답 비공개).
+// correct_answer is withheld while the round is still live (OPEN/
+// CLAIMED) but revealed once it's ROUND_FINISHED -- same rule the
+// participant-facing state route applies, and the same override of
+// the original "always hidden, even from the presenter" R4 intent for
+// this one moment (R: 진행자가 참가자들이 답을 못찾고 헤매는 경우
+// 강제종료하면 정답을 공개해줄 수 있어야 함).
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ roomId: string }> },
@@ -78,10 +80,14 @@ export async function GET(
     .eq("round_index", currentRoundIndex)
     .maybeSingle();
 
+  // Scoped to the current round only -- attemptHistory is a per-round
+  // scratch log (R: 2라운드 이상일 때 이전 라운드 시도기록은 CLEAR), not a
+  // cumulative one across the whole run.
   const { data: attempts } = await supabase
     .from("cube_attempts")
     .select("round_index, participant_id, submitted_value, result, points_delta, submitted_at")
     .eq("run_id", runId)
+    .eq("round_index", currentRoundIndex)
     .order("submitted_at", { ascending: true });
 
   const attemptHistory = (attempts ?? []).map((a) => ({
@@ -94,6 +100,17 @@ export async function GET(
 
   const standings = await buildCubeStandings(admin, runId, participantPayload);
   const finalStandings = state?.round_status === "GAME_FINISHED" ? standings : undefined;
+
+  let revealedAnswer: number | null = null;
+  if (state?.round_status === "ROUND_FINISHED") {
+    const { data: secret } = await admin
+      .from("cube_round_secrets")
+      .select("correct_answer")
+      .eq("run_id", runId)
+      .eq("round_index", currentRoundIndex)
+      .maybeSingle();
+    revealedAnswer = secret?.correct_answer ?? null;
+  }
 
   return NextResponse.json({
     status: run.status,
@@ -117,6 +134,7 @@ export async function GET(
     topView: round?.top_view ?? null,
     attemptHistory,
     standings,
+    revealedAnswer,
     finalStandings,
   });
 }

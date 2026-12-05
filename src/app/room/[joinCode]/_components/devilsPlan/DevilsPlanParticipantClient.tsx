@@ -41,8 +41,8 @@ type DevilsPlanStateResponse = {
   }[];
   unsolvedCombos: { displayExpression: string }[];
   attemptHistory: DevilsPlanAttemptRow[];
-  standings?: { participantId: string; nickname: string; totalPoints: number }[];
-  finalStandings?: { nickname: string; totalPoints: number }[];
+  standings?: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
+  finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
 };
 
 export function DevilsPlanParticipantClient({
@@ -165,6 +165,9 @@ export function DevilsPlanParticipantClient({
               쓰입니다.
             </li>
             <li>
+              계산은 <strong>일반 수학 규칙(×, ÷를 먼저 계산)</strong>을 따릅니다.
+            </li>
+            <li>
               <strong>같은 숫자 3개를 순서만 바꿔서 만든 정답은 같은 정답으로 처리</strong>
               됩니다 — 중복으로 또 맞혀도 점수가 들어오지 않습니다.
             </li>
@@ -218,7 +221,6 @@ export function DevilsPlanParticipantClient({
           roundStatus={data.roundStatus}
           claimExpiresAt={data.claimExpiresAt}
           terms={data.terms}
-          revealedCombos={data.revealedCombos}
           onClaim={handleClaim}
           onSubmit={handleSubmit}
           submitting={submitting}

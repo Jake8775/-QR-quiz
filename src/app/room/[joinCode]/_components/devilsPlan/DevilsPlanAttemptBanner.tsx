@@ -19,7 +19,6 @@ export function DevilsPlanAttemptBanner({
   roundStatus,
   claimExpiresAt,
   terms,
-  revealedCombos,
   onClaim,
   onSubmit,
   submitting,
@@ -30,7 +29,6 @@ export function DevilsPlanAttemptBanner({
   roundStatus: RoundStatus;
   claimExpiresAt: string | null;
   terms: Term[];
-  revealedCombos: { cellIndexOptions: number[][] }[];
   onClaim: () => void;
   onSubmit: (cellIndices: number[]) => void;
   submitting: boolean;
@@ -57,8 +55,6 @@ export function DevilsPlanAttemptBanner({
     setSelectedCells([]);
   }
 
-  const revealedCellSets = revealedCombos.flatMap((c) => c.cellIndexOptions);
-
   function handleCellClick(index: number) {
     if (!isMyTurn || roundStatus !== "CLAIMED") return;
     setSelectedCells((prev) => {
@@ -80,7 +76,6 @@ export function DevilsPlanAttemptBanner({
       <DevilsPlanGrid
         terms={terms}
         selectedCells={selectedCells}
-        revealedCellSets={revealedCellSets}
         onCellClick={handleCellClick}
         disabled={gridDisabled}
       />

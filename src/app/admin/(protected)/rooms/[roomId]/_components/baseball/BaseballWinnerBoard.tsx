@@ -8,7 +8,7 @@ import { BaseballStandingsList } from "./BaseballStandingsList";
 export function BaseballWinnerBoard({
   standings,
 }: {
-  standings: { nickname: string; roundWins: number }[];
+  standings: { nickname: string; roundWins: number; rank: number }[];
 }) {
   const topWins = standings[0]?.roundWins ?? 0;
   const winners = standings.filter((s) => s.roundWins === topWins && topWins > 0);

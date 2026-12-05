@@ -12,21 +12,22 @@ const MEDAL_STYLES = [
 export function DevilsPlanStandingsList({
   standings,
 }: {
-  standings: { nickname: string; totalPoints: number }[];
+  standings: { nickname: string; totalPoints: number; rank: number }[];
 }) {
   return (
     <div className="flex w-full flex-col gap-2">
-      {standings.map((row, i) => {
-        const isMedal = i < 3 && row.totalPoints > 0;
+      {standings.map((row) => {
+        const medalIndex = row.rank - 1;
+        const isMedal = medalIndex < 3 && row.totalPoints > 0;
         return (
           <div
             key={row.nickname}
             className={`flex items-center gap-3 rounded-lg border px-4 py-2 ${
-              isMedal ? MEDAL_STYLES[i] : "border-zinc-200 bg-white text-zinc-900"
+              isMedal ? MEDAL_STYLES[medalIndex] : "border-zinc-200 bg-white text-zinc-900"
             }`}
           >
             <span className={isMedal ? "text-2xl" : "w-6 text-sm text-zinc-400"}>
-              {isMedal ? MEDALS[i] : i + 1}
+              {isMedal ? MEDALS[medalIndex] : row.rank}
             </span>
             <span className="flex-1 truncate font-medium">{row.nickname}</span>
             <span className="font-semibold">{row.totalPoints}점</span>

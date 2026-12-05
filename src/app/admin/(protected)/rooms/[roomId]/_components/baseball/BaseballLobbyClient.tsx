@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { JoinQr } from "../JoinQr";
+import { GameEndActions } from "../GameEndActions";
 import { BaseballProgressDashboard } from "./BaseballProgressDashboard";
 import { BaseballWinnerBoard } from "./BaseballWinnerBoard";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
@@ -22,15 +22,18 @@ type BaseballStatusResponse = {
   turnExpiresAt: string | null;
   guessHistory: BaseballGuessRow[];
   roundResults: { roundIndex: number; winnerNickname: string | null }[];
-  finalStandings?: { nickname: string; roundWins: number }[];
+  revealedAnswer: string | null;
+  finalStandings?: { nickname: string; roundWins: number; rank: number }[];
 };
 
 export function BaseballLobbyClient({
   roomId,
+  quizId,
   joinUrl,
   quizTitle,
 }: {
   roomId: string;
+  quizId: string;
   joinUrl: string;
   quizTitle: string;
 }) {
@@ -170,9 +173,11 @@ export function BaseballLobbyClient({
           turnExpiresAt={data.turnExpiresAt}
           guessHistory={data.guessHistory}
           roundResults={data.roundResults}
+          revealedAnswer={data.revealedAnswer}
           participantCount={data.participants.length}
           onForcePass={() => callAction("baseball/force-pass")}
-          onFinishGame={() => callAction("baseball/finish-game")}
+          onForceFinishRound={() => callAction("baseball/force-finish-round")}
+          onForceNextRound={() => callAction("baseball/force-next-round")}
           submitting={submitting}
         />
       </div>
@@ -184,12 +189,7 @@ export function BaseballLobbyClient({
           게임이 종료되었습니다
         </h2>
         <BaseballWinnerBoard standings={data.finalStandings ?? []} />
-        <Link
-          href="/admin"
-          className="mt-8 rounded-md bg-zinc-900 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
-        >
-          방 목록으로 돌아가기
-        </Link>
+        <GameEndActions quizId={quizId} />
       </div>
     );
   }

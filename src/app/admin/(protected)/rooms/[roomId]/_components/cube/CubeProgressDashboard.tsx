@@ -24,6 +24,7 @@ export function CubeProgressDashboard({
   topView,
   attemptHistory,
   standings,
+  revealedAnswer,
   onForceNextRound,
   submitting,
 }: {
@@ -36,7 +37,8 @@ export function CubeProgressDashboard({
   sideView: number[][] | null;
   topView: number[][] | null;
   attemptHistory: CubeAttemptRow[];
-  standings: { participantId: string; nickname: string; totalPoints: number }[];
+  standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
+  revealedAnswer: number | null;
   onForceNextRound: () => void;
   submitting: boolean;
 }) {
@@ -80,6 +82,9 @@ export function CubeProgressDashboard({
                 ? "라운드 종료"
                 : "시도 대기 중"}
           </p>
+          {roundOver && revealedAnswer !== null && (
+            <p className="text-lg font-bold text-blue-700">정답: {revealedAnswer}개</p>
+          )}
 
           {confirmingSkip ? (
             <div className="flex flex-col items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3">
@@ -130,7 +135,7 @@ export function CubeProgressDashboard({
 
         <div className="flex flex-col gap-4">
           <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
-            정답은 비공개입니다 — 참가자가 맞히면 라운드가 종료됩니다
+            정답은 비공개입니다 — 참가자가 맞히거나 라운드가 끝나야 공개됩니다
           </p>
 
           <div>
@@ -139,12 +144,12 @@ export function CubeProgressDashboard({
               <p className="text-sm text-zinc-400">아직 기록이 없습니다.</p>
             ) : (
               <div className="flex flex-col gap-1.5">
-                {topStandings.map((s, i) => (
+                {topStandings.map((s) => (
                   <div
                     key={s.participantId}
                     className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2.5 text-lg"
                   >
-                    <span className="w-6 text-zinc-400">{i + 1}</span>
+                    <span className="w-6 text-zinc-400">{s.rank}</span>
                     <span className="flex-1 truncate font-medium text-zinc-700">{s.nickname}</span>
                     <span className="font-semibold text-zinc-900">{s.totalPoints}점</span>
                   </div>

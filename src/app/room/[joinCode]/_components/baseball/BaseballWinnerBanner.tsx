@@ -3,7 +3,7 @@
 export function BaseballWinnerBanner({
   standings,
 }: {
-  standings: { nickname: string; roundWins: number }[];
+  standings: { nickname: string; roundWins: number; rank: number }[];
 }) {
   const topWins = standings[0]?.roundWins ?? 0;
   const winners = standings.filter((s) => s.roundWins === topWins && topWins > 0);
@@ -19,12 +19,12 @@ export function BaseballWinnerBanner({
       </div>
 
       <div className="flex w-full flex-col gap-1">
-        {standings.map((s, i) => (
+        {standings.map((s) => (
           <div
             key={s.nickname}
             className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2 text-sm"
           >
-            <span className="text-zinc-400">{i + 1}</span>
+            <span className="text-zinc-400">{s.rank}</span>
             <span className="flex-1 truncate px-2 font-medium text-zinc-700">
               {s.nickname}
             </span>

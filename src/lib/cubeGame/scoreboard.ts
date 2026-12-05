@@ -1,7 +1,13 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
+import { assignRanks } from "@/lib/standings";
 
-export type CubeStanding = { participantId: string; nickname: string; totalPoints: number };
+export type CubeStanding = {
+  participantId: string;
+  nickname: string;
+  totalPoints: number;
+  rank: number;
+};
 
 // Ranks by cumulative fixed points across every CORRECT/WRONG/TIMEOUT
 // attempt -- summed from cube_attempts.points_delta, grouped by
@@ -24,7 +30,8 @@ export async function buildCubeStandings(
     totals.set(a.participant_id, (totals.get(a.participant_id) ?? 0) + a.points_delta);
   }
 
-  return participants
+  const sorted = participants
     .map((p) => ({ participantId: p.id, nickname: p.nickname, totalPoints: totals.get(p.id) ?? 0 }))
     .sort((a, b) => b.totalPoints - a.totalPoints);
+  return assignRanks(sorted, (s) => s.totalPoints);
 }
