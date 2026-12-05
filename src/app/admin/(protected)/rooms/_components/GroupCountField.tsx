@@ -11,10 +11,20 @@ export function GroupCountField({
   teamMode,
   value,
   onChange,
+  teamNote,
 }: {
   teamMode: boolean;
   value: number;
   onChange: (count: number) => void;
+  // Game-specific blurb shown only in team mode -- defaults to the
+  // "개인 순위 + 팀 평균" wording that's accurate for baseball/cube/
+  // devils-plan(수식완성)/participant-authored modes, but math-tower's
+  // team mode has no individual scores at all and sums team points
+  // directly rather than averaging (R: 팀전에서는 개인의 점수가 따로
+  // 없어야 해), so its caller must override this with its own note
+  // instead of inheriting the wrong default (same override pattern as
+  // TeamModeToggle's teamNote).
+  teamNote?: string;
 }) {
   return (
     <label className="flex flex-col gap-1">
@@ -29,7 +39,9 @@ export function GroupCountField({
         className="w-24 rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500 disabled:bg-zinc-100 disabled:text-zinc-400"
       />
       <span className="text-xs text-zinc-400">
-        {teamMode ? "팀전에서는 개인 순위와 함께 팀 평균 점수도 보여줍니다" : "팀전에서만 입력이 필요합니다"}
+        {teamMode
+          ? teamNote ?? "팀전에서는 개인 순위와 함께 팀 평균 점수도 보여줍니다"
+          : "팀전에서만 입력이 필요합니다"}
       </span>
     </label>
   );

@@ -14,13 +14,18 @@ const answerComboSchema = z.object({
 // One confirmed round, as produced by generateValidRound(layerCount)
 // and held in client state through the setup wizard until the final
 // "방 생성" commit. layerCount varies per ROUND (the presenter can pick
-// a different one for each round, e.g. 3층 then 5층 then 7층 as
+// a different one for each round, e.g. 2층 then 3층 then 5층 as
 // difficulty ramps up -- R: 라운드마다 목표층수를 진행자가 바꿔서 문제
 // 생성할 수 있게), unlike devils-plan's fixed-3, so blocks/
-// answerCombinations are variable-length here.
+// answerCombinations are variable-length here. Capped at 5 (not the
+// DB/generateRound ceiling of 7, R: 최대층수는 5층까지면 충분) -- this
+// is the app-level ceiling for NEWLY created rounds; the DB CHECK
+// constraint and generateValidRound itself still allow up to 7
+// unchanged, so any room created before this change with a 6 or 7
+// layer round keeps working.
 export const mathTowerRoundDraftSchema = z
   .object({
-    layerCount: z.number().int().min(2).max(7),
+    layerCount: z.number().int().min(2).max(5),
     blocks: z.array(blockSchema).min(1),
     targetNumber: z.number().int(),
     answerCombinations: z.array(answerComboSchema).min(1),
@@ -94,10 +99,13 @@ export const mathTowerSetupSchema = z
 
 export type MathTowerSetupInput = z.infer<typeof mathTowerSetupSchema>;
 
-// Participant submission: layerCount distinct block indices (2..7,
-// matching the global layerCount range), order preserved (the topmost/
-// first-selected block's own operator is discarded). layerCount itself
-// isn't known to this schema (it varies per room) -- the route
+// Participant submission: layerCount distinct block indices, order
+// preserved (the topmost/first-selected block's own operator is
+// discarded). Kept at the DB/generateRound ceiling of 7 here
+// (NOT narrowed to 5 like mathTowerRoundDraftSchema above) so a room
+// created before the 5-layer cap was introduced, with a 6 or 7 layer
+// round already stored, still accepts valid submissions. layerCount
+// itself isn't known to this schema (it varies per room) -- the route
 // re-validates length === round.layer_count after parsing.
 export const blockSelectionSchema = z
   .object({

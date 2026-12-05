@@ -196,6 +196,11 @@
   1단계는 숫자 연산만으로 최빈값(target)을 찾고, target이 정해진 뒤 2단계에서만 실제로
   매칭되는 조합(보통 수백 개)에 한해 객체를 생성한다. 이 2단계 분리는 K가 커질수록
   필수이며, 새로 레이어 수가 가변인 게임을 또 만든다면 반드시 동일 패턴을 따를 것.
+  (주의: `generateValidRound`/DB CHECK 제약 자체는 여전히 K=7까지 지원하지만, 앱
+  레벨(`validation/mathTowerGame.ts`의 `mathTowerRoundDraftSchema`,
+  `math-tower-actions.ts`의 클램프, 방 생성 폼 UI)은 신규 방 생성 시 K=5를 상한으로
+  강제한다 — 사용자 확정: "최대층수는 5층까지면 충분". 기존에 6/7층으로 생성된 방은
+  `blockSelectionSchema`가 여전히 7까지 허용하므로 계속 정상 동작한다.)
 
 ---
 

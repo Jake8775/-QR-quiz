@@ -129,7 +129,12 @@ export function MathTowerRoomSetupForm() {
             teamNote="팀전에서는 팀원 중 누구든 맞히면 팀 전체가 맞힌 것으로 인정되고, 개인 점수 없이 팀 점수만 집계됩니다"
           />
 
-          <GroupCountField teamMode={teamMode} value={groupCount} onChange={setGroupCount} />
+          <GroupCountField
+            teamMode={teamMode}
+            value={groupCount}
+            onChange={setGroupCount}
+            teamNote="팀전에서는 개인 순위가 아니라 팀별 점수(평균이 아닌 직접 합산)만 보여줍니다"
+          />
 
           <label className="flex flex-col gap-1">
             <span className="text-sm text-zinc-700">라운드 수</span>
@@ -256,10 +261,10 @@ export function MathTowerRoomSetupForm() {
             <input
               type="number"
               min={2}
-              max={7}
+              max={5}
               value={layerCount}
               onChange={(e) => {
-                setLayerCount(Math.max(2, Math.min(7, Number(e.target.value))));
+                setLayerCount(Math.max(2, Math.min(5, Number(e.target.value))));
                 // Clear the stale preview so it can't be mistaken for one
                 // generated at the newly-typed layer count -- it only
                 // gets regenerated once "새로고침" is clicked again.
@@ -268,9 +273,8 @@ export function MathTowerRoomSetupForm() {
               className="w-24 rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
             />
             <span className="text-xs text-zinc-400">
-              2~7층까지 선택할 수 있습니다(층수가 높을수록 문제 생성이 느려져 7층을 상한으로
-              두었습니다). 라운드마다 다르게 설정할 수 있습니다 — 바꾼 뒤 새로고침을 누르면
-              이 층수로 다시 생성됩니다.
+              2~5층까지 선택할 수 있습니다. 라운드마다 다르게 설정할 수 있습니다 — 바꾼 뒤
+              새로고침을 누르면 이 층수로 다시 생성됩니다.
             </span>
           </label>
 

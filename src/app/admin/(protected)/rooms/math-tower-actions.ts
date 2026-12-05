@@ -14,9 +14,12 @@ import { createRoomAndRun, type ActionResult } from "./room-creation";
 // "새로고침" button in the round wizard -- a pure computation with no DB
 // writes, same as generateDevilsPlanRoundAction, but takes layerCount
 // (R: 진행자가 목표층수를 먼저 입력한 상태에서 새로고침) since math-tower's
-// layer count is presenter-chosen, not fixed. Clamped to [2,7]
-// server-side regardless of what the client sent (benchmark-confirmed
-// ceiling -- see docs/brain-game-rules.md).
+// layer count is presenter-chosen, not fixed. Clamped to [2,5]
+// server-side regardless of what the client sent -- this is the
+// app-level ceiling (R: 최대층수는 5층까지면 충분, 기존 생성 로직/DB의
+// 7층 한도보다 낮춤), separate from generateValidRound's own benchmark-
+// confirmed 7-layer ceiling (see docs/brain-game-rules.md), which stays
+// unchanged so already-created 6/7-layer rounds keep working.
 export async function generateMathTowerRoundAction(
   layerCount: number,
 ): Promise<{ success: true; round: GeneratedRound } | { success: false; error: string }> {
@@ -26,7 +29,7 @@ export async function generateMathTowerRoundAction(
     return { success: false, error: "로그인이 필요합니다" };
   }
 
-  const clampedLayerCount = Math.max(2, Math.min(7, Math.round(layerCount)));
+  const clampedLayerCount = Math.max(2, Math.min(5, Math.round(layerCount)));
 
   try {
     const round = generateValidRound(clampedLayerCount);

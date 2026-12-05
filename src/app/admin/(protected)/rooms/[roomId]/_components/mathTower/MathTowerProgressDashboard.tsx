@@ -13,12 +13,16 @@ type Block = { operator: "+" | "-" | "*" | "/"; number: number };
 type Standing = { participantId: string; nickname: string; totalPoints: number; rank: number };
 type MathTowerTeamTotal = { groupId: string; name: string; totalPoints: number; rank: number };
 
-// Presenter-only, desktop-only screen -- same 320px-fixed + flexible
-// 2-column layout as DevilsPlanProgressDashboard. Unlike it, there is no
-// "~님 시도 중" CLAIMED branch (R: 락 없는 동시제출형 -- nobody holds a
-// turn); instead a CountdownTimer is shown continuously while the round
-// is OPEN, matching the shared round_opened_at deadline every
-// participant also sees.
+// Presenter-only, desktop-only screen. Unlike DevilsPlanProgressDashboard's
+// 320px-fixed left column, this one's left region is widened and split
+// into two sub-columns -- one for the round's target/layer-count header
+// plus the (always-empty, decorative) tower visual, one for the block
+// pool -- since math-tower has two kinds of "candidate content" to show
+// side by side (R: 첫번째 컬럼을 2개로 나눠서 하나는 목표층수+탑 모양,
+// 다른 하나는 숫자 블록). There is no "~님 시도 중" CLAIMED branch (R: 락
+// 없는 동시제출형 -- nobody holds a turn); instead a CountdownTimer is
+// shown continuously while the round is OPEN, matching the shared
+// round_opened_at deadline every participant also sees.
 //
 // Unlike cube/devils-plan's dashboard, there is no "진행자 화면에 정답
 // 표시" toggle and no live reveal of allCombos/attemptHistory mid-round
@@ -29,7 +33,10 @@ type MathTowerTeamTotal = { groupId: string; name: string; totalPoints: number; 
 // (MathTowerLobbyClient, via the status route) already withholds
 // allCombos/attemptHistory until ROUND_FINISHED -- this component just
 // renders whatever it's given, so when roundOver is true both are
-// non-empty and otherwise both are always [].
+// non-empty and otherwise both are always []. The full-combo reveal is
+// shown ONLY in the right column once revealed (R: 좌측/우측 컬럼에
+// 중복으로 나오면 안 된다) -- there used to be a second copy in the left
+// column, which duplicated the right column's reveal; removed.
 export function MathTowerProgressDashboard({
   currentRoundIndex,
   roundCount,
@@ -81,39 +88,38 @@ export function MathTowerProgressDashboard({
   const leaderLabel = isTeamMode ? "현재 1등 팀" : "현재 1등";
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl grid-cols-[320px_1fr] gap-x-16 gap-y-6 px-4">
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-[560px_1fr] gap-x-16 gap-y-6 px-4">
       <div className="flex flex-col items-center gap-4 border-r border-zinc-200 pr-10">
         <p className="text-lg text-zinc-500">
-          라운드 {currentRoundIndex + 1} / {roundCount} — 목표층수 {layerCount}층
+          라운드 {currentRoundIndex + 1} / {roundCount}
         </p>
-        <p className="text-3xl font-bold text-zinc-900">목표: {targetNumber}</p>
 
-        {/* Always empty on this shared screen (R: 제안 -- 목표층수를
-            빈 블록으로 몇 층인지 보여주면 UI적으로 보기 좋다) -- no live
-            participant selection is ever shown here, only the layer
-            count itself. */}
-        <MathTowerLayerStack layerCount={layerCount} />
+        {/* 목표(타깃넘버)와 목표층수는 거의 동등한 수준의 정보이므로 같은
+            텍스트 크기로 나란히 표시 (R: 텍스트 크기도 잘 고려해라). */}
+        <div className="flex items-center justify-center gap-8">
+          <p className="text-2xl font-bold text-zinc-900">목표: {targetNumber}</p>
+          <p className="text-2xl font-bold text-zinc-900">목표층수: {layerCount}층</p>
+        </div>
 
-        <MathTowerLiveBlocks blocks={blocks} />
+        <div className="grid w-full grid-cols-[180px_1fr] gap-6">
+          <div className="flex flex-col items-center gap-2">
+            {/* Always empty on this shared screen -- no live
+                participant selection is ever shown here, only the
+                layer count itself as a decorative tower shape (R:
+                목표층수를 빈 블록으로 몇 층인지 보여주면 보기 좋다). */}
+            <MathTowerLayerStack layerCount={layerCount} />
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <p className="text-sm font-medium text-zinc-500">후보 블록</p>
+            <MathTowerLiveBlocks blocks={blocks} />
+          </div>
+        </div>
 
         {!roundOver && <CountdownTimer expiresAt={deadline} timeLimitSeconds={timeLimitSeconds} />}
 
         <p className="text-xl font-semibold text-zinc-900">
           {roundOver ? "라운드 종료" : "제출 대기 중"}
         </p>
-
-        {roundOver && allCombos.length > 0 && (
-          <div className="w-full rounded-md border border-blue-200 bg-blue-50 px-4 py-3">
-            <p className="mb-1.5 text-sm font-medium text-blue-800">이번 라운드 전체 정답</p>
-            <div className="flex flex-col gap-1">
-              {allCombos.map((combo, i) => (
-                <p key={i} className="text-base font-semibold text-blue-700">
-                  {formatDisplayExpression(combo.displayExpression)} = {targetNumber}
-                </p>
-              ))}
-            </div>
-          </div>
-        )}
 
         {confirmingSkip ? (
           <div className="flex flex-col items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3">

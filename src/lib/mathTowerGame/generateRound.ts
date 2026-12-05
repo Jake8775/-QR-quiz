@@ -20,30 +20,29 @@ function randomInt(min: number, max: number): number {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
-// Benchmark-confirmed design parameters (see docs/brain-game-rules.md) --
+// Benchmark-confirmed design parameter (see docs/brain-game-rules.md) --
 // node count in the permutation DFS below depends only on (layerCount,
-// candidateBlockCount), never on the +-/x/÷ mix, so these two formulas
-// are pure game-difficulty knobs, not performance knobs.
+// candidateBlockCount), never on the +-/x/÷ mix, so this is a pure
+// game-difficulty knob, not a performance knob.
 export function candidateBlockCount(layerCount: number): number {
   return 2 * layerCount + 2;
 }
 
-export function maxMultiplicativeBlocks(layerCount: number): number {
-  return Math.ceil(layerCount / 3);
-}
-
+// Operators are drawn fully uniformly at random (+-x/÷ each 25%), same
+// as devils-plan -- an earlier version capped x/÷ block count to
+// Math.ceil(layerCount/3) to make difficulty scale with layer count,
+// but that suppressed x/÷ far more than intended: at layerCount=3 only
+// 1 of 8 pool blocks could be x/÷, so answer combos containing a x/÷
+// block dropped to ~18% (vs. devils-plan's ~54% at its fixed K=3/C=9).
+// Removed entirely rather than re-tuned -- the user's expectation is
+// operator variety comparable to devils-plan at every layer count, not
+// a deliberately arithmetic-poor early game.
 function generateBlocks(layerCount: number): Block[] {
   const poolSize = candidateBlockCount(layerCount);
-  const multiplicativeCap = maxMultiplicativeBlocks(layerCount);
-  let multiplicativeCount = 0;
-  return Array.from({ length: poolSize }, () => {
-    const canUseMultiplicative = multiplicativeCount < multiplicativeCap;
-    const operator = canUseMultiplicative
-      ? OPERATORS[randomInt(0, OPERATORS.length - 1)]
-      : OPERATORS[randomInt(0, 1)];
-    if (operator === "*" || operator === "/") multiplicativeCount += 1;
-    return { operator, number: randomInt(1, 15) };
-  });
+  return Array.from({ length: poolSize }, () => ({
+    operator: OPERATORS[randomInt(0, OPERATORS.length - 1)],
+    number: randomInt(1, 15),
+  }));
 }
 
 // The topmost (first-selected) block contributes only its number (its
@@ -268,12 +267,17 @@ function extractAnswerCombinations(blocks: Block[], matches: Combo[]): AnswerCom
 
 // Pure, DB-free computation -- generates candidateBlockCount(layerCount)
 // blocks, evaluates all nPk ordered k-permutations in two passes (count
-// -> collect-matches-only, see above; this is what keeps layerCount=7
-// within a few seconds instead of exhausting the heap), and retries
-// from scratch until the mode is an integer within range with at least
-// one answer combination. layerCount must already be validated to
-// [2,7] (benchmark-confirmed ceiling, see docs/brain-game-rules.md) by
-// the caller -- this function does not re-check it.
+// -> collect-matches-only, see above; this is what keeps even
+// layerCount=7 within a few seconds instead of exhausting the heap),
+// and retries from scratch until the mode is an integer within range
+// with at least one answer combination. layerCount must already be
+// validated by the caller -- this function does not re-check it. The
+// DB/schema ceiling is 7 (benchmark-confirmed, see
+// docs/brain-game-rules.md), but the app-level UI/zod ceiling is 5 (R:
+// 최대층수는 5층까지면 충분, 7층까지는 과함) -- 6/7 remain reachable only
+// by relaxing validation/mathTowerGame.ts and
+// MathTowerRoomSetupForm.tsx, not by touching this function or the DB
+// CHECK constraint.
 export function generateValidRound(layerCount: number): GeneratedRound {
   for (let attempt = 0; attempt < MAX_GENERATE_ATTEMPTS; attempt++) {
     const blocks = generateBlocks(layerCount);
