@@ -27,6 +27,7 @@ export function CubeRoomSetupForm() {
   const [timeLimitSeconds, setTimeLimitSeconds] = useState(30);
   const [correctPoints, setCorrectPoints] = useState(100);
   const [wrongPoints, setWrongPoints] = useState(50);
+  const [answerVisibleToPresenter, setAnswerVisibleToPresenter] = useState(true);
 
   const [confirmedRounds, setConfirmedRounds] = useState<DraftRound[]>([]);
   const [draftMode, setDraftMode] = useState<CubeMode>("MAX");
@@ -76,6 +77,7 @@ export function CubeRoomSetupForm() {
       timeLimitSeconds,
       correctPoints,
       wrongPoints,
+      answerVisibleToPresenter,
       rounds: confirmedRounds.map((r) => ({
         mode: r.mode,
         frontView: r.frontView,
@@ -190,6 +192,39 @@ export function CubeRoomSetupForm() {
             />
             <span className="text-xs text-zinc-400">숫자만 입력, 제출 시 감점으로 적용됩니다</span>
           </label>
+
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-zinc-700">진행자 화면에 정답 표시</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAnswerVisibleToPresenter(true)}
+                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                  answerVisibleToPresenter
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                바로 보기
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnswerVisibleToPresenter(false)}
+                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                  !answerVisibleToPresenter
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                숨기기
+              </button>
+            </div>
+            <span className="text-xs text-zinc-400">
+              {answerVisibleToPresenter
+                ? "진행 중에도 진행자 화면에 정답이 바로 보입니다"
+                : "참가자가 맞히거나 라운드가 끝나야 진행자 화면에 정답이 공개됩니다"}
+            </span>
+          </div>
         </div>
 
         {error && (
@@ -334,7 +369,9 @@ export function CubeRoomSetupForm() {
         ))}
       </div>
       <p className="mt-2 text-center text-xs font-medium text-amber-600">
-        정답은 공개되지 않습니다
+        {answerVisibleToPresenter
+          ? "진행자 화면에는 정답이 바로 공개됩니다"
+          : "진행자 화면에도 정답은 공개되지 않습니다"}
       </p>
 
       {error && (

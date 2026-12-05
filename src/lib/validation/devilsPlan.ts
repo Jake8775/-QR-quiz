@@ -50,6 +50,7 @@ export const devilsPlanSetupSchema = z
       .int()
       .min(1, "1점 이상이어야 합니다")
       .max(10000, "10000점 이하여야 합니다"),
+    answerVisibleToPresenter: z.boolean(),
     rounds: z.array(devilsPlanRoundDraftSchema).min(1),
   })
   .refine((v) => v.rounds.length === v.roundCount, {

@@ -56,8 +56,16 @@ export async function createCubeRoomAction(
       error: parsed.error.issues[0]?.message ?? "입력값이 올바르지 않습니다",
     };
   }
-  const { topic, cubeSize, roundCount, timeLimitSeconds, correctPoints, wrongPoints, rounds } =
-    parsed.data;
+  const {
+    topic,
+    cubeSize,
+    roundCount,
+    timeLimitSeconds,
+    correctPoints,
+    wrongPoints,
+    answerVisibleToPresenter,
+    rounds,
+  } = parsed.data;
 
   const { data: quiz, error: quizError } = await supabase
     .from("quizzes")
@@ -81,6 +89,7 @@ export async function createCubeRoomAction(
     time_limit_seconds: timeLimitSeconds,
     correct_points: correctPoints,
     wrong_points: -wrongPoints,
+    answer_visible_to_presenter: answerVisibleToPresenter,
   });
   if (settingsError) {
     return { success: false, error: "큐브게임 설정 저장에 실패했습니다" };

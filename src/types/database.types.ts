@@ -753,6 +753,7 @@ export interface Database {
           time_limit_seconds: number;
           correct_points: number;
           wrong_points: number;
+          answer_visible_to_presenter: boolean;
           created_at: string;
         };
         Insert: {
@@ -761,6 +762,7 @@ export interface Database {
           time_limit_seconds?: number;
           correct_points: number;
           wrong_points: number;
+          answer_visible_to_presenter?: boolean;
           created_at?: string;
         };
         Update: {
@@ -769,6 +771,7 @@ export interface Database {
           time_limit_seconds?: number;
           correct_points?: number;
           wrong_points?: number;
+          answer_visible_to_presenter?: boolean;
           created_at?: string;
         };
       };
@@ -933,6 +936,7 @@ export interface Database {
           time_limit_seconds: number;
           correct_points: number;
           wrong_points: number;
+          answer_visible_to_presenter: boolean;
           created_at: string;
         };
         Insert: {
@@ -942,6 +946,7 @@ export interface Database {
           time_limit_seconds?: number;
           correct_points: number;
           wrong_points: number;
+          answer_visible_to_presenter?: boolean;
           created_at?: string;
         };
         Update: {
@@ -951,6 +956,7 @@ export interface Database {
           time_limit_seconds?: number;
           correct_points?: number;
           wrong_points?: number;
+          answer_visible_to_presenter?: boolean;
           created_at?: string;
         };
       };

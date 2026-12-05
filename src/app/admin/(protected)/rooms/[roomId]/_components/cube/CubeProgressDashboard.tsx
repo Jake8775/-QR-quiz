@@ -9,10 +9,11 @@ type CubeMode = "MAX" | "MIN";
 // Progenitor pattern: DevilsPlanProgressDashboard. The presenter's live
 // progress screen is laid out in 2 columns (진행자는 항상 2열이 보기
 // 좋음) so the uncovered projection shapes sit on the left while the
-// right column -- "정답 비공개" notice, leaderboard, history -- stays
-// readable for participants looking over the presenter's shoulder.
-// correctAnswer is NEVER passed into this component at all (R4) --
-// there is no prop for it anywhere in this tree.
+// right column -- answer-visibility notice, leaderboard, history --
+// stays readable for participants looking over the presenter's
+// shoulder. revealedAnswer is only non-null when the room's
+// answer_visible_to_presenter setting is on (default) or the round has
+// ended -- it is never shown to participants regardless (R4).
 export function CubeProgressDashboard({
   currentRoundIndex,
   roundCount,
@@ -25,6 +26,7 @@ export function CubeProgressDashboard({
   attemptHistory,
   standings,
   revealedAnswer,
+  answerVisibleToPresenter,
   onForceNextRound,
   submitting,
 }: {
@@ -39,6 +41,7 @@ export function CubeProgressDashboard({
   attemptHistory: CubeAttemptRow[];
   standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   revealedAnswer: number | null;
+  answerVisibleToPresenter: boolean;
   onForceNextRound: () => void;
   submitting: boolean;
 }) {
@@ -82,7 +85,7 @@ export function CubeProgressDashboard({
                 ? "라운드 종료"
                 : "시도 대기 중"}
           </p>
-          {roundOver && revealedAnswer !== null && (
+          {revealedAnswer !== null && (
             <p className="text-lg font-bold text-blue-700">정답: {revealedAnswer}개</p>
           )}
 
@@ -135,7 +138,9 @@ export function CubeProgressDashboard({
 
         <div className="flex flex-col gap-4">
           <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
-            정답은 비공개입니다 — 참가자가 맞히거나 라운드가 끝나야 공개됩니다
+            {answerVisibleToPresenter
+              ? "진행자 화면에만 정답이 표시됩니다 — 참가자에게는 보이지 않습니다"
+              : "정답은 비공개입니다 — 참가자가 맞히거나 라운드가 끝나야 공개됩니다"}
           </p>
 
           <div>

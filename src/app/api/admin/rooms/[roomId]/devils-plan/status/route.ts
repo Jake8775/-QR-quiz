@@ -42,7 +42,9 @@ export async function GET(
 
   const { data: settings } = await supabase
     .from("devils_plan_settings")
-    .select("round_count, time_limit_seconds, correct_points, wrong_points")
+    .select(
+      "round_count, time_limit_seconds, correct_points, wrong_points, answer_visible_to_presenter",
+    )
     .eq("run_id", runId)
     .maybeSingle();
   if (!settings) {
@@ -102,14 +104,17 @@ export async function GET(
     }));
   const remainingAnswerCount = totalAnswerCount - revealedCombos.length;
 
-  // Only populated once the round is ROUND_FINISHED (either naturally,
-  // every combo consumed -- in which case this is always empty -- or by
-  // a presenter skip while combos remained) -- never exposed while the
-  // round is still OPEN/CLAIMED, since that would leak the secret
-  // answer set mid-round (R: 참가자가 포기하면 못 푼 정답을 볼 수 있게, but
-  // only once the round has actually ended).
+  // Shown throughout the round when the presenter opted into
+  // answer_visible_to_presenter at room creation -- default true (R:
+  // 진행자는 기본적으로 답을 볼수 있는게 기본값이어야해) -- or always once
+  // ROUND_FINISHED (either naturally, every combo consumed -- in which
+  // case this is always empty -- or by a presenter skip while combos
+  // remained) regardless of the toggle, since the round is over either
+  // way. Note totalAnswerCount/remainingAnswerCount above stay
+  // unconditionally visible either way (R: 후보정답이 몇개인지는 알려줘야한다)
+  // -- only the unsolved combos' actual expressions are gated here.
   const unsolvedCombos =
-    state?.round_status === "ROUND_FINISHED"
+    settings.answer_visible_to_presenter || state?.round_status === "ROUND_FINISHED"
       ? (roundAnswers ?? [])
           .filter((a) => !a.consumed_at)
           .map((a) => ({ displayExpression: a.display_expression }))
@@ -143,6 +148,7 @@ export async function GET(
       timeLimitSeconds: settings.time_limit_seconds,
       correctPoints: settings.correct_points,
       wrongPoints: settings.wrong_points,
+      answerVisibleToPresenter: settings.answer_visible_to_presenter,
     },
     participants: participantPayload,
     currentRoundIndex,

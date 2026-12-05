@@ -27,6 +27,7 @@ export function DevilsPlanProgressDashboard({
   unsolvedCombos,
   attemptHistory,
   standings,
+  answerVisibleToPresenter,
   onForceNextRound,
   submitting,
 }: {
@@ -46,6 +47,7 @@ export function DevilsPlanProgressDashboard({
   unsolvedCombos: { displayExpression: string }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings: Standing[];
+  answerVisibleToPresenter: boolean;
   onForceNextRound: () => void;
   submitting: boolean;
 }) {
@@ -81,10 +83,10 @@ export function DevilsPlanProgressDashboard({
               : "시도 대기 중"}
         </p>
 
-        {roundOver && unsolvedCombos.length > 0 && (
+        {unsolvedCombos.length > 0 && (
           <div className="w-full rounded-md border border-blue-200 bg-blue-50 px-4 py-3">
             <p className="mb-1.5 text-sm font-medium text-blue-800">
-              참가자들이 못 맞힌 정답
+              {roundOver ? "참가자들이 못 맞힌 정답" : "아직 못 맞힌 정답"}
             </p>
             <div className="flex flex-col gap-1">
               {unsolvedCombos.map((combo, i) => (
@@ -162,6 +164,11 @@ export function DevilsPlanProgressDashboard({
         <p className="text-base text-zinc-500">
           정답 {totalAnswerCount}개 중 {totalAnswerCount - remainingAnswerCount}개 발견
         </p>
+        {!roundOver && !answerVisibleToPresenter && (
+          <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
+            못 맞힌 정답은 비공개입니다 — 참가자가 모두 맞히거나 라운드가 끝나야 공개됩니다
+          </p>
+        )}
 
         <div>
           <p className="mb-2 text-base font-medium text-zinc-500">맞힌 정답</p>

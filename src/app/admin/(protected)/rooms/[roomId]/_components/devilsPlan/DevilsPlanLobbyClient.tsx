@@ -20,6 +20,7 @@ type DevilsPlanStatusResponse = {
     timeLimitSeconds: number;
     correctPoints: number;
     wrongPoints: number;
+    answerVisibleToPresenter: boolean;
   };
   participants: Participant[];
   currentRoundIndex: number;
@@ -186,6 +187,7 @@ export function DevilsPlanLobbyClient({
           unsolvedCombos={data.unsolvedCombos}
           attemptHistory={data.attemptHistory}
           standings={data.standings}
+          answerVisibleToPresenter={data.settings.answerVisibleToPresenter}
           onForceNextRound={() => callAction("devils-plan/force-next-round")}
           submitting={submitting}
         />
