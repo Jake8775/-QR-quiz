@@ -9,6 +9,8 @@ import {
   type BaseballSetupInput,
 } from "@/lib/validation/baseball";
 import { createBaseballRoomAction } from "../../baseball-actions";
+import { TeamModeToggle } from "../../_components/TeamModeToggle";
+import { GroupCountField } from "../../_components/GroupCountField";
 
 // Round count is derived from roundAnswers.length (not a separate
 // input) -- resizing the answers array IS resizing the round count, so
@@ -115,52 +117,13 @@ export function BaseballRoomSetupForm() {
           />
         </label>
 
-        <div className="flex flex-col gap-1">
-          <span className="text-sm text-zinc-700">개인전 / 팀전</span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setTeamMode(false)}
-              className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                !teamMode
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
-              }`}
-            >
-              개인전
-            </button>
-            <button
-              type="button"
-              onClick={() => setTeamMode(true)}
-              className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                teamMode
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
-              }`}
-            >
-              팀전
-            </button>
-          </div>
-          {teamMode && (
-            <span className="text-xs text-zinc-400">
-              팀전에서는 팀별로 한 명씩 돌아가며 정답을 시도합니다
-            </span>
-          )}
-        </div>
+        <TeamModeToggle
+          value={teamMode}
+          onChange={setTeamMode}
+          teamNote="팀전에서는 팀별로 한 명씩 돌아가며 정답을 시도합니다"
+        />
 
-        {teamMode && (
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-zinc-700">조 개수</span>
-            <input
-              type="number"
-              min={2}
-              max={20}
-              value={groupCount}
-              onChange={(e) => setGroupCount(Number(e.target.value))}
-              className="w-24 rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
-            />
-          </label>
-        )}
+        <GroupCountField teamMode={teamMode} value={groupCount} onChange={setGroupCount} />
 
         <label className="flex flex-col gap-1">
           <span className="text-sm text-zinc-700">자리수</span>

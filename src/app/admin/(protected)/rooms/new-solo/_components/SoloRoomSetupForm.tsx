@@ -1,65 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { soloModeSetupSchema, type SoloModeSetupInput } from "@/lib/validation/solo";
 import { createSoloModeRoomAction } from "../../solo-actions";
 
-// Fields this form shares in common with GroupRoomSetupForm (everything
-// except groupCount, which has no SOLO equivalent) -- mirrored there as
-// the same type. Used by ParticipantAuthoredSetupForm to carry these
-// over when the presenter toggles 개인전/팀전 mid-draft (R: 공유할수 있는
-// 정보는 개인전과 팀전 왔다갔다 하더라도 보존되어야지), since swapping
-// between these two unrelated components would otherwise unmount one
-// and lose everything typed into it.
-export type SharedParticipantAuthoredFields = {
-  topic: string;
-  questionCount: number;
-  timeLimitSeconds: number;
-  optionsCount: number;
-  maxPoints: number;
-  minPoints: number;
-};
-
-// Nearly identical to GroupRoomSetupForm, minus groupCount -- SOLO has
-// no fixed team count to pick at creation time (every participant
-// authors their own single-person group dynamically at join).
-export function SoloRoomSetupForm({
-  initialSharedFields,
-  onSharedFieldsChange,
-}: {
-  initialSharedFields?: SharedParticipantAuthoredFields;
-  onSharedFieldsChange?: (fields: SharedParticipantAuthoredFields) => void;
-} = {}) {
+// Standalone SOLO-only setup page (/admin/rooms/new-solo) -- kept for
+// backward compatibility (bookmarks, in-flight sessions) now that the
+// presenter-facing home screen links to the unified toggle form
+// (ParticipantAuthoredSetupForm) instead. Not used by that form itself
+// -- it builds SOLO/GROUP rooms directly from one shared set of fields
+// rather than swapping between this and GroupRoomSetupForm.
+export function SoloRoomSetupForm() {
   const router = useRouter();
-  const [topic, setTopic] = useState(initialSharedFields?.topic ?? "");
-  const [questionsPerPerson, setQuestionsPerPerson] = useState(
-    initialSharedFields?.questionCount ?? 3,
-  );
-  const [timeLimitSeconds, setTimeLimitSeconds] = useState(
-    initialSharedFields?.timeLimitSeconds ?? 30,
-  );
-  const [optionsCount, setOptionsCount] = useState(initialSharedFields?.optionsCount ?? 4);
-  const [maxPoints, setMaxPoints] = useState(initialSharedFields?.maxPoints ?? 1000);
-  const [minPoints, setMinPoints] = useState(initialSharedFields?.minPoints ?? 300);
+  const [topic, setTopic] = useState("");
+  const [questionsPerPerson, setQuestionsPerPerson] = useState(3);
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(30);
+  const [optionsCount, setOptionsCount] = useState(4);
+  const [maxPoints, setMaxPoints] = useState(1000);
+  const [minPoints, setMinPoints] = useState(300);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    onSharedFieldsChange?.({
-      topic,
-      questionCount: questionsPerPerson,
-      timeLimitSeconds,
-      optionsCount,
-      maxPoints,
-      minPoints,
-    });
-    // onSharedFieldsChange intentionally excluded -- ParticipantAuthoredSetupForm
-    // passes a fresh closure each render; including it would re-run this
-    // on every parent re-render for no reason. It only needs to fire
-    // when one of this form's own fields actually changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic, questionsPerPerson, timeLimitSeconds, optionsCount, maxPoints, minPoints]);
 
   async function handleSubmit() {
     if (saving) return;

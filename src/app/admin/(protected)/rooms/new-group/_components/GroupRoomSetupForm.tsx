@@ -1,49 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   groupModeSetupSchema,
   type GroupModeSetupInput,
 } from "@/lib/validation/groupMode";
 import { createGroupModeRoomAction } from "../../group-actions";
-import type { SharedParticipantAuthoredFields } from "../../new-solo/_components/SoloRoomSetupForm";
 
-export function GroupRoomSetupForm({
-  initialSharedFields,
-  onSharedFieldsChange,
-}: {
-  initialSharedFields?: SharedParticipantAuthoredFields;
-  onSharedFieldsChange?: (fields: SharedParticipantAuthoredFields) => void;
-} = {}) {
+// Standalone GROUP-only setup page (/admin/rooms/new-group) -- kept for
+// backward compatibility now that the presenter-facing home screen
+// links to the unified toggle form (ParticipantAuthoredSetupForm)
+// instead. See SoloRoomSetupForm's identical note.
+export function GroupRoomSetupForm() {
   const router = useRouter();
-  const [topic, setTopic] = useState(initialSharedFields?.topic ?? "");
+  const [topic, setTopic] = useState("");
   const [groupCount, setGroupCount] = useState(4);
-  const [questionsPerGroup, setQuestionsPerGroup] = useState(
-    initialSharedFields?.questionCount ?? 3,
-  );
-  const [timeLimitSeconds, setTimeLimitSeconds] = useState(
-    initialSharedFields?.timeLimitSeconds ?? 30,
-  );
-  const [optionsCount, setOptionsCount] = useState(initialSharedFields?.optionsCount ?? 4);
-  const [maxPoints, setMaxPoints] = useState(initialSharedFields?.maxPoints ?? 1000);
-  const [minPoints, setMinPoints] = useState(initialSharedFields?.minPoints ?? 300);
+  const [questionsPerGroup, setQuestionsPerGroup] = useState(3);
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(30);
+  const [optionsCount, setOptionsCount] = useState(4);
+  const [maxPoints, setMaxPoints] = useState(1000);
+  const [minPoints, setMinPoints] = useState(300);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    onSharedFieldsChange?.({
-      topic,
-      questionCount: questionsPerGroup,
-      timeLimitSeconds,
-      optionsCount,
-      maxPoints,
-      minPoints,
-    });
-    // onSharedFieldsChange intentionally excluded -- see
-    // SoloRoomSetupForm's identical effect for why.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic, questionsPerGroup, timeLimitSeconds, optionsCount, maxPoints, minPoints]);
 
   async function handleSubmit() {
     if (saving) return;
