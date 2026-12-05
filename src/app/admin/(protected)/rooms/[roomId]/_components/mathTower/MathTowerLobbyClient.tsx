@@ -55,7 +55,6 @@ type MathTowerStatusResponse = {
     timeLimitSeconds: number;
     correctPoints: number;
     wrongPoints: number;
-    answerVisibleToPresenter: boolean;
   };
   participants: Participant[];
   currentRoundIndex: number;
@@ -270,6 +269,7 @@ export function MathTowerLobbyClient({
           roundOpenedAt={data.roundOpenedAt}
           timeLimitSeconds={data.settings.timeLimitSeconds}
           blocks={data.blocks}
+          layerCount={data.layerCount}
           targetNumber={data.targetNumber}
           totalAnswerCount={data.totalAnswerCount}
           topProgress={data.topProgress}
@@ -278,7 +278,6 @@ export function MathTowerLobbyClient({
           isTeamMode={data.isTeamMode}
           standings={data.standings}
           teamTotals={data.teamTotals}
-          answerVisibleToPresenter={data.settings.answerVisibleToPresenter}
           onForceNextRound={() => callAction("math-tower/force-next-round")}
           submitting={submitting}
         />

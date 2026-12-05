@@ -116,7 +116,7 @@ export async function GET(
   // winner -- a round that ended because someone actually guessed it
   // already shows that win via roundResults, so revealing the answer
   // too would be redundant (R: 진행자가 강제종료하면 정답을 공개해줄 수
-  // 있어야 함, 데블스플랜/큐브와 동일하게 적용).
+  // 있어야 함, 수식완성/큐브와 동일하게 적용).
   let revealedAnswer: string | null = null;
   const currentRoundHasWinner = (roundResults ?? []).some(
     (r) => r.round_index === (state?.current_round_index ?? 0) && r.winner_participant_id,

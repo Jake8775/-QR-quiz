@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 // Entry point for the "수학게임" button -- picks which sub-game to set
-// up. 야구게임/사칙연산 데블스플랜/큐브 공간지각 are all implemented.
+// up. 야구게임/수식완성/큐브 공간지각 are all implemented.
 export default function NewMathGamePage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -34,7 +34,7 @@ export default function NewMathGamePage() {
           href="/admin/rooms/new-devils-plan"
           className="rounded-xl border-2 border-zinc-300 p-6 transition-colors hover:border-zinc-900"
         >
-          <p className="text-lg font-medium text-zinc-900">사칙연산 데블스플랜</p>
+          <p className="text-lg font-medium text-zinc-900">수식완성</p>
           <p className="mt-1 text-sm text-zinc-500">
             9개의 숫자/연산자 조합으로 목표 숫자를 만드는 게임
           </p>

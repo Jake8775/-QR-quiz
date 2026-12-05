@@ -97,7 +97,7 @@ export async function createDevilsPlanRoomAction(
     answer_visible_to_presenter: answerVisibleToPresenter,
   });
   if (settingsError) {
-    return { success: false, error: "데블스플랜 설정 저장에 실패했습니다" };
+    return { success: false, error: "수식완성 설정 저장에 실패했습니다" };
   }
 
   // devils_plan_round_answers has zero RLS policies for any role -- the

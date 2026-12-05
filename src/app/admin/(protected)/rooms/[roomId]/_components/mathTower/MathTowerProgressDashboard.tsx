@@ -5,6 +5,7 @@ import { CountdownTimer } from "@/components/CountdownTimer";
 import { formatDisplayExpression } from "@/lib/mathTowerGame/format";
 import { MathTowerHistoryTable, type MathTowerAttemptRow } from "@/components/mathTower/MathTowerHistoryTable";
 import { MathTowerLiveLeaderboard } from "@/components/mathTower/MathTowerLiveLeaderboard";
+import { MathTowerLayerStack } from "@/components/mathTower/MathTowerLayerStack";
 import { MathTowerLiveBlocks } from "./MathTowerLiveBlocks";
 import { MathTowerTeamLeaderboard } from "./MathTowerTeamLeaderboard";
 
@@ -18,6 +19,17 @@ type MathTowerTeamTotal = { groupId: string; name: string; totalPoints: number; 
 // turn); instead a CountdownTimer is shown continuously while the round
 // is OPEN, matching the shared round_opened_at deadline every
 // participant also sees.
+//
+// Unlike cube/devils-plan's dashboard, there is no "진행자 화면에 정답
+// 표시" toggle and no live reveal of allCombos/attemptHistory mid-round
+// -- this screen is shared with every participant watching along, and
+// math-tower's answer combos are never consumed (R: 참가자/팀별 독립
+// 진행), so showing anyone's correct expression before the round ends
+// would let everyone just copy it for free points. The caller
+// (MathTowerLobbyClient, via the status route) already withholds
+// allCombos/attemptHistory until ROUND_FINISHED -- this component just
+// renders whatever it's given, so when roundOver is true both are
+// non-empty and otherwise both are always [].
 export function MathTowerProgressDashboard({
   currentRoundIndex,
   roundCount,
@@ -25,6 +37,7 @@ export function MathTowerProgressDashboard({
   roundOpenedAt,
   timeLimitSeconds,
   blocks,
+  layerCount,
   targetNumber,
   totalAnswerCount,
   topProgress,
@@ -33,7 +46,6 @@ export function MathTowerProgressDashboard({
   isTeamMode,
   standings,
   teamTotals,
-  answerVisibleToPresenter,
   onForceNextRound,
   submitting,
 }: {
@@ -43,6 +55,7 @@ export function MathTowerProgressDashboard({
   roundOpenedAt: string | null;
   timeLimitSeconds: number;
   blocks: Block[] | null;
+  layerCount: number | null;
   targetNumber: number | null;
   totalAnswerCount: number;
   topProgress: { solvedCount: number; nicknames: string[] };
@@ -51,13 +64,12 @@ export function MathTowerProgressDashboard({
   isTeamMode: boolean;
   standings?: Standing[];
   teamTotals?: MathTowerTeamTotal[];
-  answerVisibleToPresenter: boolean;
   onForceNextRound: () => void;
   submitting: boolean;
 }) {
   const [confirmingSkip, setConfirmingSkip] = useState(false);
 
-  if (!blocks || targetNumber === null) {
+  if (!blocks || layerCount === null || targetNumber === null) {
     return <p className="text-sm text-zinc-400">불러오는 중...</p>;
   }
 
@@ -72,9 +84,15 @@ export function MathTowerProgressDashboard({
     <div className="mx-auto grid w-full max-w-5xl grid-cols-[320px_1fr] gap-x-16 gap-y-6 px-4">
       <div className="flex flex-col items-center gap-4 border-r border-zinc-200 pr-10">
         <p className="text-lg text-zinc-500">
-          라운드 {currentRoundIndex + 1} / {roundCount}
+          라운드 {currentRoundIndex + 1} / {roundCount} — 목표층수 {layerCount}층
         </p>
         <p className="text-3xl font-bold text-zinc-900">목표: {targetNumber}</p>
+
+        {/* Always empty on this shared screen (R: 제안 -- 목표층수를
+            빈 블록으로 몇 층인지 보여주면 UI적으로 보기 좋다) -- no live
+            participant selection is ever shown here, only the layer
+            count itself. */}
+        <MathTowerLayerStack layerCount={layerCount} />
 
         <MathTowerLiveBlocks blocks={blocks} />
 
@@ -165,13 +183,14 @@ export function MathTowerProgressDashboard({
             </span>
           )}
         </p>
-        {!roundOver && !answerVisibleToPresenter && (
+        {!roundOver && (
           <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
-            정답 조합은 비공개입니다 — 라운드가 끝나야 전체 공개됩니다
+            이 게임은 정답이 소진되지 않아, 라운드가 끝나기 전엔 누구의 제출 수식도 보여드리지
+            않습니다 — 라운드가 끝나야 전체 정답과 시도 기록이 공개됩니다
           </p>
         )}
 
-        {!roundOver && answerVisibleToPresenter && allCombos.length > 0 && (
+        {roundOver && allCombos.length > 0 && (
           <div>
             <p className="mb-2 text-base font-medium text-zinc-500">전체 정답 조합</p>
             <div className="flex flex-col gap-1.5">
@@ -187,10 +206,12 @@ export function MathTowerProgressDashboard({
           </div>
         )}
 
-        <div>
-          <p className="mb-2 text-base font-medium text-zinc-500">시도 기록</p>
-          <MathTowerHistoryTable rows={attemptHistory} large />
-        </div>
+        {roundOver && (
+          <div>
+            <p className="mb-2 text-base font-medium text-zinc-500">시도 기록</p>
+            <MathTowerHistoryTable rows={attemptHistory} large />
+          </div>
+        )}
       </div>
     </div>
   );

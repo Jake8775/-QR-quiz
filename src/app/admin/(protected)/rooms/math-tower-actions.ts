@@ -63,7 +63,6 @@ export async function createMathTowerRoomAction(
     timeLimitSeconds,
     correctPoints,
     wrongPoints,
-    answerVisibleToPresenter,
     teamMode,
     groupCount,
     rounds,
@@ -90,13 +89,16 @@ export async function createMathTowerRoomAction(
   }
   const { room, run, joinCode } = created;
 
+  // answer_visible_to_presenter is left at its DB default (true) and
+  // simply unused now -- unlike cube/devils-plan, math-tower's status
+  // route never shows any combo before ROUND_FINISHED regardless of
+  // this column's value (see status/route.ts's comment).
   const { error: settingsError } = await supabase.from("math_tower_settings").insert({
     run_id: run.id,
     round_count: roundCount,
     time_limit_seconds: timeLimitSeconds,
     correct_points: correctPoints,
     wrong_points: -wrongPoints,
-    answer_visible_to_presenter: answerVisibleToPresenter,
   });
   if (settingsError) {
     return { success: false, error: "수식의탑 설정 저장에 실패했습니다" };

@@ -92,41 +92,59 @@ export async function GET(
   );
 
   const progressRows = await fetchRoundProgressRows(admin, runId, currentRoundIndex);
+  // mySolvedCombos/teamSolvedCombos only ever reveal the VIEWER's own
+  // (or own team's) solved combos -- always safe to show mid-round,
+  // since this participant already knows those expressions (they
+  // submitted them).
   const mySolvedCombos = isTeamMode
     ? teamSolvedCombos(progressRows, participant.group_id!, displayExpressionByAnswerId)
     : participantSolvedCombos(progressRows, participant.id, displayExpressionByAnswerId);
 
+  const roundOver = state?.round_status === "ROUND_FINISHED";
+
   // Only populated once the round has actually ended -- every combo is
   // revealed to everyone regardless of who solved what (R: 라운드 종료시
   // 모든 정답 조합을 전원에게 공개).
-  const allCombos =
-    state?.round_status === "ROUND_FINISHED"
-      ? (roundAnswers ?? []).map((a) => ({ displayExpression: a.display_expression }))
-      : [];
+  const allCombos = roundOver
+    ? (roundAnswers ?? []).map((a) => ({ displayExpression: a.display_expression }))
+    : [];
 
-  // Scoped to the current round only -- attemptHistory is a per-round
-  // scratch log, not a cumulative one across the whole run (same
-  // convention as every other brain game).
   const { data: participants } = await admin
     .from("participants")
     .select("id, nickname")
     .eq("run_id", runId);
   const nicknameById = new Map((participants ?? []).map((p) => [p.id, p.nickname]));
 
-  const { data: attempts } = await admin
-    .from("math_tower_attempts")
-    .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
-    .eq("run_id", runId)
-    .eq("round_index", currentRoundIndex)
-    .order("submitted_at", { ascending: true });
-
-  const attemptHistory = (attempts ?? []).map((a) => ({
-    roundIndex: a.round_index,
-    nickname: nicknameById.get(a.participant_id) ?? "알수없음",
-    displayExpression: a.display_expression,
-    result: a.result,
-    pointsDelta: a.points_delta,
-  }));
+  // Unlike mySolvedCombos above, attemptHistory shows EVERYONE's
+  // submissions (including other participants'/teams' own expressions)
+  // -- since combos here are never consumed (R: 참가자/팀별 독립 진행),
+  // leaking that before the round ends would let anyone just copy
+  // another participant's correct expression for free points (R:
+  // 라운드마다... 시도기록이 보이면 안된다). Scoped to the current round
+  // only even once revealed -- a per-round scratch log, not cumulative
+  // across the whole run (same convention as every other brain game).
+  let attemptHistory: {
+    roundIndex: number;
+    nickname: string;
+    displayExpression: string;
+    result: "CORRECT" | "WRONG";
+    pointsDelta: number;
+  }[] = [];
+  if (roundOver) {
+    const { data: attempts } = await admin
+      .from("math_tower_attempts")
+      .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
+      .eq("run_id", runId)
+      .eq("round_index", currentRoundIndex)
+      .order("submitted_at", { ascending: true });
+    attemptHistory = (attempts ?? []).map((a) => ({
+      roundIndex: a.round_index,
+      nickname: nicknameById.get(a.participant_id) ?? "알수없음",
+      displayExpression: a.display_expression,
+      result: a.result,
+      pointsDelta: a.points_delta,
+    }));
+  }
 
   // standings/teamTotals computed every poll (not just at
   // GAME_FINISHED) so an in-progress live leaderboard can render during

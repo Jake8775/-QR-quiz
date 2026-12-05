@@ -50,9 +50,7 @@ export async function GET(
 
   const { data: settings } = await supabase
     .from("math_tower_settings")
-    .select(
-      "round_count, time_limit_seconds, correct_points, wrong_points, answer_visible_to_presenter",
-    )
+    .select("round_count, time_limit_seconds, correct_points, wrong_points")
     .eq("run_id", runId)
     .maybeSingle();
   if (!settings) {
@@ -96,33 +94,53 @@ export async function GET(
     .eq("round_index", currentRoundIndex);
 
   const totalAnswerCount = roundAnswers?.length ?? 0;
+  const roundOver = state?.round_status === "ROUND_FINISHED";
 
-  // Shown throughout the round when the presenter opted into
-  // answer_visible_to_presenter at room creation -- here this toggle
-  // means "전체 정답조합을 라운드 중에도 미리 볼지" (same condition shape
-  // as devils-plan's unsolvedCombos toggle, but math-tower reveals ALL
-  // combos, not just unsolved ones -- there's no "consumed" concept
-  // here). totalAnswerCount above stays unconditionally visible either
-  // way (R: 후보정답이 몇개인지는 알려줘야한다).
-  const allCombos =
-    settings.answer_visible_to_presenter || state?.round_status === "ROUND_FINISHED"
-      ? (roundAnswers ?? []).map((a) => ({ displayExpression: a.display_expression }))
-      : [];
+  // Unlike cube/devils-plan (where a combo, once shown, is already
+  // CONSUMED and therefore safe to reveal early), math-tower's combos
+  // are never consumed -- a participant/team can independently solve
+  // the same combo any number of times (R: 참가자/팀별 독립 진행). So
+  // showing any combo, or any attempt's actual expression, to the
+  // shared presenter screen (which participants watch too) before the
+  // round ends would let everyone just copy it for free points (R:
+  // 진행자 화면에서 라운드마다 전체 정답 조합이나 시도기록이 보이면 안된다
+  // -- 라운드가 종료되면 전체 정답을 보여주는거다). This is unconditional
+  // -- there is no presenter toggle for it, unlike the other 3 brain
+  // games. totalAnswerCount above stays unconditionally visible either
+  // way (R: 정답 후보 개수는 항상 공개).
+  const allCombos = roundOver
+    ? (roundAnswers ?? []).map((a) => ({ displayExpression: a.display_expression }))
+    : [];
 
-  const { data: attempts } = await supabase
-    .from("math_tower_attempts")
-    .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
-    .eq("run_id", runId)
-    .eq("round_index", currentRoundIndex)
-    .order("submitted_at", { ascending: true });
-
-  const attemptHistory = (attempts ?? []).map((a) => ({
-    roundIndex: a.round_index,
-    nickname: nicknameById.get(a.participant_id) ?? "알수없음",
-    displayExpression: a.display_expression,
-    result: a.result,
-    pointsDelta: a.points_delta,
-  }));
+  // attemptHistory itself (not just its expressions) is withheld pre-
+  // reveal for the same reason -- even "누가 맞았는지" without the
+  // expression would tell everyone which blocks to try next. Once the
+  // round ends, the full history is safe (every combo is revealed
+  // anyway at that point). The query itself is skipped (not just its
+  // result discarded) while the round is open -- no reason to pull
+  // attempt rows the response will never use.
+  let attemptHistory: {
+    roundIndex: number;
+    nickname: string;
+    displayExpression: string;
+    result: "CORRECT" | "WRONG";
+    pointsDelta: number;
+  }[] = [];
+  if (roundOver) {
+    const { data: attempts } = await supabase
+      .from("math_tower_attempts")
+      .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
+      .eq("run_id", runId)
+      .eq("round_index", currentRoundIndex)
+      .order("submitted_at", { ascending: true });
+    attemptHistory = (attempts ?? []).map((a) => ({
+      roundIndex: a.round_index,
+      nickname: nicknameById.get(a.participant_id) ?? "알수없음",
+      displayExpression: a.display_expression,
+      result: a.result,
+      pointsDelta: a.points_delta,
+    }));
+  }
 
   const standings = isTeamMode ? [] : await buildMathTowerStandings(admin, runId, participantPayload);
   const teamTotalsResult = isTeamMode ? await buildMathTowerTeamTotals(admin, runId) : [];
@@ -155,7 +173,6 @@ export async function GET(
       timeLimitSeconds: settings.time_limit_seconds,
       correctPoints: settings.correct_points,
       wrongPoints: settings.wrong_points,
-      answerVisibleToPresenter: settings.answer_visible_to_presenter,
     },
     participants: participantPayload,
     currentRoundIndex,

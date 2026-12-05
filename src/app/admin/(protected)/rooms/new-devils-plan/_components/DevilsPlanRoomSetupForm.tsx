@@ -104,7 +104,7 @@ export function DevilsPlanRoomSetupForm() {
     return (
       <div className="mx-auto max-w-2xl px-4 py-8">
         <h1 className="mb-6 text-lg font-semibold text-zinc-900">
-          사칙연산 데블스플랜 방 만들기 — 설정
+          수식완성 방 만들기 — 설정
         </h1>
 
         <div className="flex flex-col gap-4">
@@ -114,7 +114,7 @@ export function DevilsPlanRoomSetupForm() {
               type="text"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="예: 데블스플랜"
+              placeholder="예: 수식완성"
               className="rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
             />
           </label>

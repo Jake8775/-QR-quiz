@@ -15,9 +15,14 @@ import { MathTowerBlockPreview } from "./MathTowerBlockPreview";
 type Step = "SETTINGS" | "ROUNDS" | "REVIEW";
 
 // Same 3-step wizard shape as DevilsPlanRoomSetupForm (설정 입력 ->
-// 새로고침/확정 반복 -> 최종 확인), with one extra SETTINGS field
-// (layerCount, 목표층수) that every round in the room shares -- per-round
-// layer counts are out of scope (see validation/mathTowerGame.ts).
+// 새로고침/확정 반복 -> 최종 확인). Unlike devils-plan, one extra control
+// (layerCount, 목표층수) lives in the ROUNDS step itself rather than
+// SETTINGS -- the presenter can change it before generating each round,
+// so different rounds in the same room can have different layer
+// counts (R: 라운드마다 목표층수를 진행자가 바꿔서 문제 생성할 수 있게).
+// This only changes the wizard UI -- generateValidRound already takes
+// layerCount per call and math_tower_rounds already stores layer_count
+// per round_index, so no schema/server change was needed.
 export function MathTowerRoomSetupForm() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("SETTINGS");
@@ -25,13 +30,12 @@ export function MathTowerRoomSetupForm() {
   const [topic, setTopic] = useState("");
   const [layerCount, setLayerCount] = useState(3);
   const [roundCount, setRoundCount] = useState(1);
-  const [timeLimitSeconds, setTimeLimitSeconds] = useState(30);
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(60);
   // Base values the user confirmed: higher than devils-plan's 100/50
   // default -- speed-scaled scoring (0.5초 즉답 100% ~ 마감직전 50%) reads
   // more naturally at this larger scale.
   const [correctPoints, setCorrectPoints] = useState(1000);
   const [wrongPoints, setWrongPoints] = useState(300);
-  const [answerVisibleToPresenter, setAnswerVisibleToPresenter] = useState(true);
   const [teamMode, setTeamMode] = useState(false);
   const [groupCount, setGroupCount] = useState(4);
 
@@ -81,7 +85,6 @@ export function MathTowerRoomSetupForm() {
       timeLimitSeconds,
       correctPoints,
       wrongPoints,
-      answerVisibleToPresenter,
       teamMode,
       groupCount: teamMode ? groupCount : undefined,
       rounds: confirmedRounds,
@@ -127,22 +130,6 @@ export function MathTowerRoomSetupForm() {
           />
 
           <GroupCountField teamMode={teamMode} value={groupCount} onChange={setGroupCount} />
-
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-zinc-700">목표층수</span>
-            <input
-              type="number"
-              min={2}
-              max={7}
-              value={layerCount}
-              onChange={(e) => setLayerCount(Math.max(2, Math.min(7, Number(e.target.value))))}
-              className="w-24 rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
-            />
-            <span className="text-xs text-zinc-400">
-              2~7층까지 선택할 수 있습니다(층수가 높을수록 문제 생성이 느려져 7층을 상한으로
-              두었습니다). 방의 모든 라운드가 이 층수를 공유합니다.
-            </span>
-          </label>
 
           <label className="flex flex-col gap-1">
             <span className="text-sm text-zinc-700">라운드 수</span>
@@ -198,38 +185,12 @@ export function MathTowerRoomSetupForm() {
             <span className="text-xs text-zinc-400">숫자만 입력, 제출 시 감점으로 적용됩니다</span>
           </label>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-sm text-zinc-700">진행자 화면에 정답 조합 표시</span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setAnswerVisibleToPresenter(true)}
-                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                  answerVisibleToPresenter
-                    ? "border-zinc-900 bg-zinc-900 text-white"
-                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
-                }`}
-              >
-                바로 보기
-              </button>
-              <button
-                type="button"
-                onClick={() => setAnswerVisibleToPresenter(false)}
-                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                  !answerVisibleToPresenter
-                    ? "border-zinc-900 bg-zinc-900 text-white"
-                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
-                }`}
-              >
-                숨기기
-              </button>
-            </div>
-            <span className="text-xs text-zinc-400">
-              {answerVisibleToPresenter
-                ? "진행 중에도 진행자 화면에 전체 정답 조합이 바로 보입니다 (정답 후보 개수는 항상 공개됩니다)"
-                : "라운드가 끝나야 진행자 화면에 전체 정답 조합이 공개됩니다"}
-            </span>
-          </div>
+          <p className="rounded-md bg-zinc-50 px-3 py-2 text-xs text-zinc-500">
+            수식의탑은 정답 조합이 소진되지 않아 같은 정답을 여러 명/팀이 각자 맞힐 수 있는
+            게임입니다 — 다른 사람이 베껴 쓰는 걸 막기 위해, 진행자 화면과 참가자 화면
+            모두에서 라운드가 끝나기 전에는 누구의 제출 수식도 보이지 않고, 라운드가 끝나야
+            전체 정답 조합이 모두에게 공개됩니다(정답 후보 개수는 항상 공개됩니다).
+          </p>
         </div>
 
         {error && (
@@ -290,6 +251,29 @@ export function MathTowerRoomSetupForm() {
         )}
 
         <div className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-zinc-700">이 라운드의 목표층수</span>
+            <input
+              type="number"
+              min={2}
+              max={7}
+              value={layerCount}
+              onChange={(e) => {
+                setLayerCount(Math.max(2, Math.min(7, Number(e.target.value))));
+                // Clear the stale preview so it can't be mistaken for one
+                // generated at the newly-typed layer count -- it only
+                // gets regenerated once "새로고침" is clicked again.
+                setDraftRound(null);
+              }}
+              className="w-24 rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+            />
+            <span className="text-xs text-zinc-400">
+              2~7층까지 선택할 수 있습니다(층수가 높을수록 문제 생성이 느려져 7층을 상한으로
+              두었습니다). 라운드마다 다르게 설정할 수 있습니다 — 바꾼 뒤 새로고침을 누르면
+              이 층수로 다시 생성됩니다.
+            </span>
+          </label>
+
           <button
             type="button"
             onClick={handleRefresh}

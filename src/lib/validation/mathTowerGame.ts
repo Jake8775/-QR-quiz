@@ -13,8 +13,11 @@ const answerComboSchema = z.object({
 
 // One confirmed round, as produced by generateValidRound(layerCount)
 // and held in client state through the setup wizard until the final
-// "방 생성" commit. layerCount varies per room (unlike devils-plan's
-// fixed-3), so blocks/answerCombinations are variable-length here.
+// "방 생성" commit. layerCount varies per ROUND (the presenter can pick
+// a different one for each round, e.g. 3층 then 5층 then 7층 as
+// difficulty ramps up -- R: 라운드마다 목표층수를 진행자가 바꿔서 문제
+// 생성할 수 있게), unlike devils-plan's fixed-3, so blocks/
+// answerCombinations are variable-length here.
 export const mathTowerRoundDraftSchema = z
   .object({
     layerCount: z.number().int().min(2).max(7),
@@ -31,9 +34,10 @@ export type MathTowerRoundDraft = z.infer<typeof mathTowerRoundDraftSchema>;
 
 // Room setup: round_count rounds must all be confirmed before this is
 // submitted (enforced client-side by the wizard, re-checked here by
-// requiring rounds.length === roundCount). Unlike devils-plan, every
-// round in a room shares the same presenter-chosen layerCount (see
-// MathTowerRoomSetupForm) -- per-round layer counts are out of scope.
+// requiring rounds.length === roundCount). Each round's own layerCount
+// (see mathTowerRoundDraftSchema above) is independent -- the
+// presenter picks it per round in the ROUNDS step of
+// MathTowerRoomSetupForm, not once for the whole room.
 export const mathTowerSetupSchema = z
   .object({
     topic: z.string().trim().min(1, "주제를 입력해주세요").max(200),
@@ -57,7 +61,15 @@ export const mathTowerSetupSchema = z
       .int()
       .min(1, "1점 이상이어야 합니다")
       .max(10000, "10000점 이하여야 합니다"),
-    answerVisibleToPresenter: z.boolean(),
+    // Unlike cube/devils-plan, there is no "진행자 화면에 정답 표시" toggle
+    // here -- this game's answer combos are never consumed, so showing
+    // any combo (or a CORRECT attempt's expression) to anyone before
+    // ROUND_FINISHED would let every other participant/team just copy
+    // it for free points (R: 수식의탑은 진행자 화면에서 라운드마다 전체
+    // 정답 조합이나 시도기록이 보이면 안된다, 라운드가 종료되면 공개). This
+    // is a security property, not a presenter preference, so it is
+    // enforced unconditionally server-side (status/state routes) rather
+    // than exposed as a settable field.
     // Team mode: participants join one of groupCount teams via the
     // same group+PIN flow TEAM/GROUP already use. Unlike the other 3
     // brain games, team mode here changes scoring itself (team-direct-

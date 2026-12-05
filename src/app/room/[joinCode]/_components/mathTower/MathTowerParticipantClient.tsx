@@ -176,7 +176,7 @@ export function MathTowerParticipantClient({
       <div className="flex w-full max-w-sm flex-col gap-5">
         <div className="text-center">
           <p className="text-lg font-medium text-zinc-500">
-            라운드 {data.currentRoundIndex + 1} / {data.roundCount}
+            라운드 {data.currentRoundIndex + 1} / {data.roundCount} — 목표층수 {data.layerCount}층
           </p>
           <p className="mt-1 text-2xl font-bold text-zinc-900">목표: {data.targetNumber}</p>
           <p className="mt-1 text-base font-medium text-zinc-500">
@@ -235,10 +235,19 @@ export function MathTowerParticipantClient({
           </div>
         )}
 
-        <div>
-          <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
-          <MathTowerHistoryTable rows={data.attemptHistory} />
-        </div>
+        {/* Withheld until the round ends -- unlike the other 3 brain
+            games, math-tower's combos never get consumed, so a shared
+            "시도 기록" showing OTHER participants'/teams' own correct
+            expressions would let anyone just copy one for free points
+            (R: 라운드가 종료되면 공개). mySolvedCombos above is always
+            safe mid-round since it only ever shows the viewer's own
+            (or own team's) submissions. */}
+        {data.roundStatus === "ROUND_FINISHED" && (
+          <div>
+            <p className="mb-2 text-sm font-medium text-zinc-500">시도 기록</p>
+            <MathTowerHistoryTable rows={data.attemptHistory} />
+          </div>
+        )}
       </div>
     );
   } else {
