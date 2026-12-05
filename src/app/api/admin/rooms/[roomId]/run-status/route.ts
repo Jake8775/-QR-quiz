@@ -34,7 +34,7 @@ export async function GET(
 
   const { data: run } = await supabase
     .from("quiz_runs")
-    .select("id, status, current_question_index")
+    .select("id, status, current_question_index, team_mode")
     .eq("id", room.active_run_id)
     .maybeSingle();
   if (!run) {
@@ -70,10 +70,15 @@ export async function GET(
 
   // GROUP/SOLO both need the per-group-excluded answeredQuestions count
   // (R2 -- a participant never answers their own group's/their own
-  // questions). TEAM needs the group-average scores but not that
-  // correction, since every team participant answers every question.
+  // questions). The presenter-authored team variant needs the
+  // group-average scores but not that correction, since every team
+  // participant answers every question -- driven by this room's own
+  // quiz_runs.team_mode now (R: 방을 만들 때마다 개인전/팀전을 다시 선택할
+  // 수 있게) rather than quizzes.mode === 'TEAM', since the same
+  // NORMAL/TEAM-authored quiz content can become either kind of room.
   const usesGroupAwareLeaderboard = mode === "GROUP" || mode === "SOLO";
-  const usesGroupScores = mode === "GROUP" || mode === "TEAM";
+  const usesGroupScores =
+    mode === "GROUP" || ((mode === "NORMAL" || mode === "TEAM") && run.team_mode === true);
 
   if (run.status === "LOBBY" || run.status === "FINISHED") {
     if (run.status === "FINISHED") {

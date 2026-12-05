@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { QuizRunStatus } from "@/types/database.types";
+import type { MathSubgame, QuizRunStatus } from "@/types/database.types";
 import type { RoomSummary } from "../queries";
 import { deleteRoomsAction } from "../rooms/actions";
 
@@ -15,6 +15,13 @@ const STATUS_LABEL: Record<QuizRunStatus, string> = {
   FINISHED: "종료됨",
 };
 
+const SUBGAME_LABEL: Record<MathSubgame, string> = {
+  BASEBALL: "야구게임",
+  CUBE_SPATIAL: "큐브 공간지각",
+  DEVILS_PLAN: "수식완성",
+  MATH_TOWER: "수식의탑",
+};
+
 function roomLabel(room: RoomSummary): string {
   if (!room.status) return "알 수 없음";
   if (room.status === "LOBBY" && !room.hasActivity) return "대기 중 (비어있음)";
@@ -22,12 +29,27 @@ function roomLabel(room: RoomSummary): string {
 }
 
 // Expandable per-quiz room list -- a quiz can have more than one room
-// (TEAM/NORMAL quizzes are explicitly reusable, see createRoomAction/
-// createTeamRoomAction), so the list page can no longer show just one
+// (every mode in scope is explicitly reusable now, see
+// createPresenterRoomAction/create{Game}RoomAction/
+// reuse{Game}RoomAction), so the list page can no longer show just one
 // "방 보기" link. Rooms with no activity yet (still LOBBY, nobody
 // joined) are safe to delete without losing anything; rooms past that
 // point carry real game history, called out with a warning on delete.
-export function RoomListForQuiz({ rooms }: { rooms: RoomSummary[] }) {
+//
+// Each room now also shows its OWN 개인전/팀전 marker (room.teamMode,
+// from quiz_runs.team_mode) instead of the quiz card showing one fixed
+// marker -- the same quiz's rooms can differ now that team-ness is
+// chosen fresh at every "방 만들기" click (R: 같은 콘텐츠로 방을 만들 때마다
+// 개인전/팀전을 다시 선택할 수 있게). mathSubgame (optional -- only
+// MATH_GAME quizzes have one) adds a second marker naming which brain
+// game this room is, since "두뇌게임" alone no longer says that.
+export function RoomListForQuiz({
+  rooms,
+  mathSubgame,
+}: {
+  rooms: RoomSummary[];
+  mathSubgame?: MathSubgame | null;
+}) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -97,6 +119,18 @@ export function RoomListForQuiz({ rooms }: { rooms: RoomSummary[] }) {
               >
                 {roomLabel(room)}
               </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-medium ${
+                  room.teamMode ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
+                }`}
+              >
+                {room.teamMode ? "팀전" : "개인전"}
+              </span>
+              {mathSubgame && (
+                <span className="rounded-full bg-green-100 px-2 py-0.5 font-medium text-green-700">
+                  {SUBGAME_LABEL[mathSubgame]}
+                </span>
+              )}
               <Link
                 href={`/admin/rooms/${room.id}`}
                 className="text-zinc-600 underline transition-colors hover:text-zinc-900"

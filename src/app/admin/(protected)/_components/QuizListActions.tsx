@@ -3,26 +3,25 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { QuizMode } from "@/types/database.types";
 import type { RoomSummary } from "../queries";
 import { deleteQuizAction, duplicateQuizAction } from "../quizzes/actions";
-import { createRoomAction } from "../rooms/actions";
-import { createTeamRoomAction } from "../rooms/team-actions";
-import { TeamGroupCountModal } from "./TeamGroupCountModal";
+import { createPresenterRoomAction } from "../rooms/actions";
+import { RoomCreateModal } from "./RoomCreateModal";
 import { RoomListForQuiz } from "./RoomListForQuiz";
 
+// NORMAL/TEAM content is authored through the same QuizEditor/
+// saveQuizAction pipeline either way (mode only ever changed the
+// heading text), so "방 만들기" now always opens RoomCreateModal and
+// lets the presenter pick 개인전/팀전 fresh for THIS room -- the quiz's
+// own `mode` (still present on the row) no longer gates or is read by
+// this flow at all (R: 같은 콘텐츠로 방을 만들 때마다 개인전/팀전을 다시
+// 선택할 수 있게).
 export function QuizListActions({
   quizId,
-  mode = "NORMAL",
   rooms = [],
   questionCount,
 }: {
   quizId: string;
-  // NORMAL creates a room immediately with no extra input. TEAM needs a
-  // team count first (see TeamGroupCountModal) -- the rest (수정/복제/
-  // 삭제) is identical between the two since both author questions
-  // through the same QuizEditor/saveQuizAction pipeline.
-  mode?: QuizMode;
   // This quiz's rooms (there can be more than one -- NORMAL/TEAM quizzes
   // are reusable across rooms). deleteQuizAction force-deletes all of
   // them along with the quiz, so the confirm prompt warns if any carry
@@ -35,7 +34,7 @@ export function QuizListActions({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showTeamModal, setShowTeamModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   async function handleDuplicate() {
     if (busy) return;
@@ -58,34 +57,17 @@ export function QuizListActions({
     router.refresh();
   }
 
-  async function handleCreateRoom() {
+  async function handleCreateRoom(input: { teamMode: boolean; groupCount?: number }) {
     if (busy) return;
-    if (mode === "TEAM") {
-      setShowTeamModal(true);
-      return;
-    }
     setBusy(true);
     setError(null);
-    const result = await createRoomAction(quizId);
+    const result = await createPresenterRoomAction(quizId, input.teamMode, input.groupCount);
     setBusy(false);
     if (!result.success) {
       setError(result.error);
       return;
     }
-    router.push(`/admin/rooms/${result.roomId}`);
-  }
-
-  async function handleCreateTeamRoom(groupCount: number) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    const result = await createTeamRoomAction({ quizId, groupCount });
-    setBusy(false);
-    if (!result.success) {
-      setError(result.error);
-      return;
-    }
-    setShowTeamModal(false);
+    setShowCreateModal(false);
     router.push(`/admin/rooms/${result.roomId}`);
   }
 
@@ -108,7 +90,7 @@ export function QuizListActions({
         </button>
         <button
           type="button"
-          onClick={handleCreateRoom}
+          onClick={() => setShowCreateModal(true)}
           disabled={busy}
           className="text-zinc-600 underline transition-colors hover:text-zinc-900 disabled:opacity-50"
         >
@@ -128,11 +110,11 @@ export function QuizListActions({
         <RoomListForQuiz rooms={rooms} />
         <span className="shrink-0 text-xs text-zinc-500">문제 {questionCount}개</span>
       </div>
-      {showTeamModal && (
-        <TeamGroupCountModal
+      {showCreateModal && (
+        <RoomCreateModal
           submitting={busy}
-          onClose={() => setShowTeamModal(false)}
-          onConfirm={handleCreateTeamRoom}
+          onClose={() => setShowCreateModal(false)}
+          onConfirm={handleCreateRoom}
         />
       )}
     </div>

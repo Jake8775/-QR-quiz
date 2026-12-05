@@ -61,8 +61,14 @@
 - **`src/lib/groupMode/pin.ts`의 `generateGroupPin`** — `createConfirmedGroups` 내부에서
   이미 쓰이므로 직접 호출할 일은 거의 없음.
 - **`src/app/admin/(protected)/rooms/_components/TeamModeToggle.tsx`,
-  `GroupCountField.tsx`** — 방 생성 폼의 개인전/팀전 토글 + 조개수 입력. 반드시 이 두
-  컴포넌트를 재사용한다(절대 새로 복붙하지 않는다 — 과거 3번 복붙됐던 걸 통합한 결과물).
+  `GroupCountField.tsx`** — 방 생성 **위저드**(콘텐츠를 처음 만드는 3단계 폼)의 개인전/팀전
+  토글 + 조개수 입력. 반드시 이 두 컴포넌트를 재사용한다(절대 새로 복붙하지 않는다 — 과거
+  3번 복붙됐던 걸 통합한 결과물).
+- **`src/app/admin/(protected)/_components/RoomCreateModal.tsx`** — 이미 저장된 콘텐츠로
+  **방을 재생성**할 때(`/admin` 목록의 "방 만들기" 버튼) 뜨는 개인전/팀전+조개수 선택
+  모달. `TeamModeToggle`/`GroupCountField`(콘텐츠 생성 위저드용)와는 다른 컴포넌트다 —
+  헷갈리지 말 것. 신규 두뇌게임도 `GroupModeQuizRowActions.tsx`에서 이 모달을 그대로
+  재사용한다.
 - **`src/app/admin/(protected)/rooms/[roomId]/_components/GroupRankingList.tsx`** — 팀
   평균 점수 표시 UI. `GroupScoreRow`(`groupId, name, averageScore, members: {nickname,
   totalPoints}[]`) 형태로만 맞추면 WinnerBoard에서 그대로 쓸 수 있다.
@@ -99,6 +105,21 @@
    버그가 있었다), `result`/`points_delta` 컬럼.
 7. 새 컬럼을 추가한 경우 `src/types/database.types.ts`의 해당 테이블 Row/Insert/Update 세
    블록을 전부 수동으로 갱신한다(이 저장소는 `supabase gen types`를 쓰지 않는다).
+8. **라운드 콘텐츠(`{game}_rounds`/`{game}_round_answers`/`{game}_settings` 등)는
+   `run_id`에만 저장하고 끝내지 말 것 — 신규 게임도 "같은 콘텐츠로 방을 재생성"(방 만들기
+   누를 때마다 개인전/팀전 재선택, `00000000000018_room_level_team_mode_and_brain_game_
+   templates.sql` 참고)을 지원해야 한다.** 그래서 콘텐츠 테이블마다 `quiz_id` 기준의
+   "템플릿" 짝 테이블(`{game}_settings_templates`, `{game}_round_templates`,
+   `{game}_round_answer_templates`/`{game}_round_secret_templates`)을 **같이** 만든다 —
+   기존 `run_id` 테이블의 컬럼을 `quiz_id`로 바꾸는 게 아니라, 완전히 별도의 새 테이블을
+   추가하는 것(기존 진행 중 게임의 읽기 경로를 전혀 안 건드리는 게 핵심). 템플릿 테이블은
+   **콘텐츠 정의만** 담고 진행 상태(`consumed_at` 류)는 절대 포함하지 않는다 — 그런 컬럼이
+   있는 게임(예: 과거 데블스플랜 설계 초안)은 진행 상태를 별도 run 단위 테이블로 분리한
+   뒤(수식의탑의 `math_tower_answer_progress`가 선례) 템플릿을 만든다. 방 생성 액션
+   (`create{Game}RoomAction`)은 최초 생성 시 run_id 테이블과 템플릿 테이블
+   **양쪽에 동시에** insert하고, 별도의 `reuse{Game}RoomAction(quizId, teamMode,
+   groupCount?)`를 만들어 템플릿을 읍어 run_id 테이블로 복사하게 한다(야구처럼 "랜덤"
+   값이 있으면 재사용 시점에 다시 굴린다, 저장된 값을 복사하지 않는다).
 
 ## 3. 서버 로직 체크리스트
 
@@ -110,14 +131,20 @@
     cube/devils-plan 버전(락 삭제 + CAS update)을 그대로 복제. 좌석형은 baseball의
     `casUpdateGameState`(CAS 실패 시 1회 재시도) 패턴을 쓸 것 — 동시 폴러 레이스를 막기 위함.
 11. `src/app/api/admin/rooms/[roomId]/start/route.ts`에 새 분기 추가 — `math_subgame ===
-    "NEW_GAME"` 체크 후 `startNewGameRun` 호출, 팀전이면 `snapshotGroupMembership` 호출.
-    좌석형이면 `startNewGameRun`에 `teamMode` 인자를 전달해 좌석 인터리빙을 내부에서 처리
-    (`buildTeamInterleavedOrder` 패턴, `src/lib/baseballGame/startRun.ts` 참고).
+    "NEW_GAME"` 체크 후 `startNewGameRun` 호출, `quiz_runs.team_mode`가 true면
+    `snapshotGroupMembership` 호출(아래 14번 참고). 좌석형이면 `startNewGameRun`에
+    `teamMode` 인자를 전달해 좌석 인터리빙을 내부에서 처리(`buildTeamInterleavedOrder`
+    패턴, `src/lib/baseballGame/startRun.ts` 참고).
 12. force-next-round 라우트 — claim형은 "상태 보고 finishRound/advanceRound 중 하나
     호출"하는 단일 라우트, 좌석형은 force-finish-round/force-next-round 2개로 분리.
 13. **모든 game_state UPDATE는 `.eq("status_version", state.status_version)` CAS 패턴을
     반드시 적용한다** — 과거 타임아웃과 수동 제출이 동시에 들어와 중복 채점되는 버그
     (`7bcd271` 커밋)가 세 게임에 동시에 있었다.
+14. **팀전 여부는 `quizzes.math_game_team_mode`가 아니라 `quiz_runs.team_mode`를 읍는다**
+    (status route, start route 모두). `math_game_team_mode`는 이제 "이 콘텐츠가 처음
+    만들어질 때의 기본값"일 뿐이고, 실제 방의 팀전 여부는 방 생성 시점에 매번 선택되어
+    `quiz_runs.team_mode`에 저장된다(`00000000000018` 참고) — `quizzes` 테이블을 조인해서
+    팀전을 판정하는 새 코드를 작성하지 말 것.
 
 ## 4. 방 생성 폼 체크리스트
 

@@ -24,24 +24,27 @@ export async function GET(
 
   const { data: room } = await supabase
     .from("rooms")
-    .select("id, active_run_id, quizzes(math_game_team_mode)")
+    .select("id, active_run_id")
     .eq("id", roomId)
     .maybeSingle();
   if (!room || !room.active_run_id) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
   const runId = room.active_run_id;
-  const quiz = Array.isArray(room.quizzes) ? room.quizzes[0] : room.quizzes;
-  const isTeamMode = quiz?.math_game_team_mode === true;
 
   const { data: run } = await supabase
     .from("quiz_runs")
-    .select("id, status")
+    .select("id, status, team_mode")
     .eq("id", runId)
     .maybeSingle();
   if (!run) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
+  // Driven by this room's own quiz_runs.team_mode now (R: 방을 만들
+  // 때마다 개인전/팀전을 다시 선택할 수 있게) rather than
+  // quizzes.math_game_team_mode, which only ever reflected the mode
+  // this content was first created under.
+  const isTeamMode = run.team_mode === true;
 
   const { data: settings } = await supabase
     .from("baseball_settings")

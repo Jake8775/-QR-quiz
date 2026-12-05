@@ -7,15 +7,18 @@ export type ActionResult<T = undefined> =
   | ({ success: true } & (T extends undefined ? object : T))
   | { success: false; error: string };
 
-// Shared by every mode's room-creation action (NORMAL/GROUP/TEAM/SOLO):
-// generate a join code (retrying on collision), insert the room, insert
-// its first quiz_run (always run_number 1, status LOBBY), then point
-// rooms.active_run_id at it. What differs per mode -- authoring content,
-// group/slot creation -- stays in each mode's own action file; this is
-// only the part that was identical across all of them.
+// Shared by every mode's room-creation action (NORMAL/GROUP/TEAM/SOLO/
+// MATH_GAME): generate a join code (retrying on collision), insert the
+// room, insert its first quiz_run (always run_number 1, status LOBBY,
+// now also carrying this room's own team_mode -- see
+// 00000000000018_room_level_team_mode_and_brain_game_templates.sql),
+// then point rooms.active_run_id at it. What differs per mode --
+// authoring content, group/slot creation -- stays in each mode's own
+// action file; this is only the part that was identical across all of
+// them.
 export async function createRoomAndRun(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  params: { ownerId: string; quizId: string },
+  params: { ownerId: string; quizId: string; teamMode?: boolean },
 ): Promise<
   | { room: { id: string }; run: { id: string }; joinCode: string }
   | { error: string }
@@ -43,7 +46,12 @@ export async function createRoomAndRun(
 
   const { data: run, error: runError } = await supabase
     .from("quiz_runs")
-    .insert({ room_id: room.id, run_number: 1, status: "LOBBY" })
+    .insert({
+      room_id: room.id,
+      run_number: 1,
+      status: "LOBBY",
+      team_mode: params.teamMode ?? false,
+    })
     .select("id")
     .single();
   if (runError || !run) {

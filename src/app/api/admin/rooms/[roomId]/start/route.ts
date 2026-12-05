@@ -27,7 +27,7 @@ export async function POST(
   // rooms, so a non-owner's request simply yields no rows.
   const { data: room } = await supabase
     .from("rooms")
-    .select("id, active_run_id, quizzes(mode, math_subgame, math_game_team_mode)")
+    .select("id, active_run_id, quizzes(mode, math_subgame)")
     .eq("id", roomId)
     .maybeSingle();
   if (!room || !room.active_run_id) {
@@ -36,7 +36,7 @@ export async function POST(
 
   const { data: run } = await supabase
     .from("quiz_runs")
-    .select("id, status, state_version")
+    .select("id, status, state_version, team_mode")
     .eq("id", room.active_run_id)
     .maybeSingle();
   if (!run) {
@@ -57,7 +57,11 @@ export async function POST(
   // (not just before the fallback branch) so the MATH_GAME branches
   // below can also use it for their team-mode membership snapshot.
   const admin = createAdminClient();
-  const isMathGameTeamMode = quiz?.mode === "MATH_GAME" && quiz.math_game_team_mode === true;
+  // Driven by this room's own quiz_runs.team_mode now (R: 방을 만들
+  // 때마다 개인전/팀전을 다시 선택할 수 있게) rather than
+  // quizzes.math_game_team_mode, which only ever reflected the mode
+  // this content was first created under.
+  const isMathGameTeamMode = quiz?.mode === "MATH_GAME" && run.team_mode === true;
 
   if (quiz?.mode === "GROUP") {
     const result = await startGroupModeRun(supabase, run.id);
@@ -132,12 +136,15 @@ export async function POST(
     );
   }
 
-  // TEAM mode: run_questions already exist (the presenter authored them
-  // directly at room-creation time, like NORMAL) -- no flattening
-  // needed, just a one-time membership snapshot so buildGroupScores can
-  // compute each team's average once the run finishes. NORMAL mode has
-  // no `groups` rows at all, so this is a no-op there.
-  if (quiz?.mode === "TEAM") {
+  // Team mode: run_questions already exist (the presenter authored them
+  // directly at room-creation time, same pipeline as a non-team room) --
+  // no flattening needed, just a one-time membership snapshot so
+  // buildGroupScores can compute each team's average once the run
+  // finishes. A non-team room has no `groups` rows at all, so this is a
+  // no-op there. Driven by quiz_runs.team_mode now, not quizzes.mode ===
+  // 'TEAM' -- the same NORMAL/TEAM-authored quiz can become either kind
+  // of room (R: 방을 만들 때마다 개인전/팀전을 다시 선택할 수 있게).
+  if ((quiz?.mode === "NORMAL" || quiz?.mode === "TEAM") && run.team_mode) {
     await snapshotGroupMembership(admin, run.id);
   }
 

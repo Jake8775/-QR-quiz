@@ -94,15 +94,17 @@ export function MathTowerProgressDashboard({
           라운드 {currentRoundIndex + 1} / {roundCount}
         </p>
 
-        {/* 목표(타깃넘버)와 목표층수는 거의 동등한 수준의 정보이므로 같은
-            텍스트 크기로 나란히 표시 (R: 텍스트 크기도 잘 고려해라). */}
-        <div className="flex items-center justify-center gap-8">
-          <p className="text-2xl font-bold text-zinc-900">목표: {targetNumber}</p>
-          <p className="text-2xl font-bold text-zinc-900">목표층수: {layerCount}층</p>
-        </div>
-
+        {/* 각 레이블을 자신이 설명하는 콘텐츠의 서브컬럼 안, 바로 위에
+            둬서(한 flex 컬럼의 첫 자식으로) 세로 위치가 그 컬럼의 실제
+            콘텐츠(탑 모양/블록)와 자동으로 맞춰지도록 한다 -- 이전엔 두
+            레이블이 두 서브컬럼 전체를 가로지르는 한 줄에 같이 떠 있어서
+            오른쪽 블록 컬럼과 높이가 맞지 않았다 (R: 목표층수 텍스트/탑
+            이미지 위치를 우측 블록위치 고려해서 자동맞춤). 목표(타깃넘버)와
+            목표층수는 거의 동등한 수준의 정보이므로 같은 텍스트 크기로
+            표시 (R: 텍스트 크기도 잘 고려해라). */}
         <div className="grid w-full grid-cols-[180px_1fr] gap-6">
           <div className="flex flex-col items-center gap-2">
+            <p className="text-2xl font-bold text-zinc-900">목표층수: {layerCount}층</p>
             {/* Always empty on this shared screen -- no live
                 participant selection is ever shown here, only the
                 layer count itself as a decorative tower shape (R:
@@ -110,6 +112,7 @@ export function MathTowerProgressDashboard({
             <MathTowerLayerStack layerCount={layerCount} />
           </div>
           <div className="flex flex-col items-center gap-2">
+            <p className="text-2xl font-bold text-zinc-900">목표: {targetNumber}</p>
             <p className="text-sm font-medium text-zinc-500">후보 블록</p>
             <MathTowerLiveBlocks blocks={blocks} />
           </div>

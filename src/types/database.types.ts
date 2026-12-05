@@ -176,6 +176,7 @@ export interface Database {
           started_at: string | null;
           finished_at: string | null;
           state_version: number;
+          team_mode: boolean;
         };
         Insert: {
           id?: string;
@@ -186,6 +187,7 @@ export interface Database {
           started_at?: string | null;
           finished_at?: string | null;
           state_version?: number;
+          team_mode?: boolean;
         };
         Update: {
           id?: string;
@@ -196,6 +198,7 @@ export interface Database {
           started_at?: string | null;
           finished_at?: string | null;
           state_version?: number;
+          team_mode?: boolean;
         };
       };
       run_questions: {
@@ -1298,6 +1301,281 @@ export interface Database {
           result?: MathTowerAttemptResult;
           points_delta?: number;
           submitted_at?: string;
+        };
+      };
+      // --- Room-reuse templates (quiz_id-keyed content/settings mirrors,
+      // see 00000000000018) -- read/written only by each game's room-
+      // creation action, never by any in-progress-game route. ---
+      baseball_settings_templates: {
+        Row: {
+          quiz_id: string;
+          digit_count: number;
+          round_count: number;
+          time_limit_seconds: number;
+        };
+        Insert: {
+          quiz_id: string;
+          digit_count: number;
+          round_count: number;
+          time_limit_seconds?: number;
+        };
+        Update: {
+          quiz_id?: string;
+          digit_count?: number;
+          round_count?: number;
+          time_limit_seconds?: number;
+        };
+      };
+      baseball_round_templates: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          round_index: number;
+          mode: "manual" | "random";
+          answer: string | null;
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          round_index: number;
+          mode: "manual" | "random";
+          answer?: string | null;
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          round_index?: number;
+          mode?: "manual" | "random";
+          answer?: string | null;
+        };
+      };
+      cube_settings_templates: {
+        Row: {
+          quiz_id: string;
+          cube_size: number;
+          round_count: number;
+          time_limit_seconds: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter: boolean;
+        };
+        Insert: {
+          quiz_id: string;
+          cube_size: number;
+          round_count: number;
+          time_limit_seconds?: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter?: boolean;
+        };
+        Update: {
+          quiz_id?: string;
+          cube_size?: number;
+          round_count?: number;
+          time_limit_seconds?: number;
+          correct_points?: number;
+          wrong_points?: number;
+          answer_visible_to_presenter?: boolean;
+        };
+      };
+      cube_round_templates: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          round_index: number;
+          mode: CubeMode;
+          front_view: number[][];
+          side_view: number[][];
+          top_view: number[][];
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          round_index: number;
+          mode: CubeMode;
+          front_view: number[][];
+          side_view: number[][];
+          top_view: number[][];
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          round_index?: number;
+          mode?: CubeMode;
+          front_view?: number[][];
+          side_view?: number[][];
+          top_view?: number[][];
+        };
+      };
+      // Server-only, same isolation rationale as cube_round_secrets.
+      cube_round_secret_templates: {
+        Row: {
+          quiz_id: string;
+          round_index: number;
+          correct_answer: number;
+        };
+        Insert: {
+          quiz_id: string;
+          round_index: number;
+          correct_answer: number;
+        };
+        Update: {
+          quiz_id?: string;
+          round_index?: number;
+          correct_answer?: number;
+        };
+      };
+      devils_plan_settings_templates: {
+        Row: {
+          quiz_id: string;
+          round_count: number;
+          time_limit_seconds: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter: boolean;
+        };
+        Insert: {
+          quiz_id: string;
+          round_count: number;
+          time_limit_seconds?: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter?: boolean;
+        };
+        Update: {
+          quiz_id?: string;
+          round_count?: number;
+          time_limit_seconds?: number;
+          correct_points?: number;
+          wrong_points?: number;
+          answer_visible_to_presenter?: boolean;
+        };
+      };
+      devils_plan_round_templates: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          round_index: number;
+          terms: { operator: "+" | "-" | "*" | "/"; number: number }[];
+          target_number: number;
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          round_index: number;
+          terms: { operator: "+" | "-" | "*" | "/"; number: number }[];
+          target_number: number;
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          round_index?: number;
+          terms?: { operator: "+" | "-" | "*" | "/"; number: number }[];
+          target_number?: number;
+        };
+      };
+      // Server-only, same isolation rationale as devils_plan_round_answers --
+      // deliberately has NO consumed_at/consumed_by_participant_id (that's
+      // per-run progress state, not content).
+      devils_plan_round_answer_templates: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          round_index: number;
+          display_expression: string;
+          cell_index_options: number[][];
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          round_index: number;
+          display_expression: string;
+          cell_index_options: number[][];
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          round_index?: number;
+          display_expression?: string;
+          cell_index_options?: number[][];
+        };
+      };
+      math_tower_settings_templates: {
+        Row: {
+          quiz_id: string;
+          round_count: number;
+          time_limit_seconds: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter: boolean;
+        };
+        Insert: {
+          quiz_id: string;
+          round_count: number;
+          time_limit_seconds?: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter?: boolean;
+        };
+        Update: {
+          quiz_id?: string;
+          round_count?: number;
+          time_limit_seconds?: number;
+          correct_points?: number;
+          wrong_points?: number;
+          answer_visible_to_presenter?: boolean;
+        };
+      };
+      math_tower_round_templates: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          round_index: number;
+          layer_count: number;
+          blocks: MathTowerBlock[];
+          target_number: number;
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          round_index: number;
+          layer_count: number;
+          blocks: MathTowerBlock[];
+          target_number: number;
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          round_index?: number;
+          layer_count?: number;
+          blocks?: MathTowerBlock[];
+          target_number?: number;
+        };
+      };
+      // Server-only, same isolation rationale as math_tower_round_answers --
+      // deliberately has NO progress-tracking columns (see
+      // math_tower_answer_progress, which is per-run).
+      math_tower_round_answer_templates: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          round_index: number;
+          display_expression: string;
+          block_index_options: number[][];
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          round_index: number;
+          display_expression: string;
+          block_index_options: number[][];
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          round_index?: number;
+          display_expression?: string;
+          block_index_options?: number[][];
         };
       };
     };

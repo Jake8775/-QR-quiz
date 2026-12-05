@@ -30,12 +30,3 @@ export function topLevelGameTypeOf(mode: QuizMode): TopLevelGameType {
   if (mode === "SOLO" || mode === "GROUP") return "PARTICIPANT_AUTHORED";
   return "BRAIN_GAME";
 }
-
-// NORMAL/TEAM and SOLO/GROUP: whether the quiz is the "team" side of its
-// own category. MATH_GAME's team-ness lives in a separate column
-// (quizzes.math_game_team_mode) since mode itself can't carry a second
-// axis -- callers with that value available should check it directly
-// instead of calling this for MATH_GAME quizzes.
-export function isTeamMode(mode: QuizMode): boolean {
-  return mode === "TEAM" || mode === "GROUP";
-}

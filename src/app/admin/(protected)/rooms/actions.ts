@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createConfirmedGroups } from "@/lib/groupMode/createConfirmedGroups";
 import {
   createRoomAndRun,
   loadQuizSnapshotData,
@@ -10,14 +11,28 @@ import {
   type ActionResult,
 } from "./room-creation";
 
-export async function createRoomAction(
+// Replaces the old createRoomAction (NORMAL) + createTeamRoomAction
+// (TEAM, rooms/team-actions.ts) -- team-ness is no longer a fixed
+// property of the quiz's content (quizzes.mode), it's chosen fresh at
+// every "방 만들기" click (R: 같은 콘텐츠로 방을 만들 때마다 개인전/팀전을
+// 다시 선택할 수 있게), so a quiz's own `mode` no longer gates which of
+// these two branches runs -- any NORMAL or TEAM quiz's content can
+// become either kind of room now. `quizzes.mode` itself is left
+// untouched on the quiz row (it just stops being read here) --
+// see migration 00000000000018's comment for why.
+export async function createPresenterRoomAction(
   quizId: string,
+  teamMode: boolean,
+  groupCount?: number,
 ): Promise<ActionResult<{ roomId: string }>> {
   const supabase = await createClient();
   const { data: userData } = await supabase.auth.getUser();
   const user = userData.user;
   if (!user) {
     return { success: false, error: "로그인이 필요합니다" };
+  }
+  if (teamMode && (groupCount === undefined || groupCount < 2 || groupCount > 20)) {
+    return { success: false, error: "조 개수는 2개 이상 20개 이하여야 합니다" };
   }
 
   const { data: quiz } = await supabase
@@ -36,15 +51,25 @@ export async function createRoomAction(
     return { success: false, error: snapshotLoad.error };
   }
 
-  const created = await createRoomAndRun(supabase, { ownerId: user.id, quizId });
+  const created = await createRoomAndRun(supabase, { ownerId: user.id, quizId, teamMode });
   if ("error" in created) {
     return { success: false, error: created.error };
   }
-  const { room, run } = created;
+  const { room, run, joinCode } = created;
 
   const writeResult = await writeRunSnapshot(admin, run.id, snapshotLoad.data);
   if (writeResult.error) {
     return { success: false, error: writeResult.error };
+  }
+
+  // Teams are created CONFIRMED up front -- same as every other mode's
+  // team variant, nothing for members to author or the presenter to
+  // review.
+  if (teamMode && groupCount !== undefined) {
+    const groupsResult = await createConfirmedGroups(admin, run.id, groupCount, joinCode);
+    if (groupsResult.error) {
+      return { success: false, error: groupsResult.error };
+    }
   }
 
   revalidatePath("/admin");

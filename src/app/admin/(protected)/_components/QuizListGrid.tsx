@@ -15,11 +15,12 @@ import {
 import { QuizListActions } from "./QuizListActions";
 import { GroupModeQuizRowActions } from "./GroupModeQuizRowActions";
 
-// First badge: the 3 top-level types (진행자출제전/참가자출제전/두뇌게임),
-// not the underlying 5-value QuizMode -- a second, separate badge below
-// always shows 개인전/팀전 (R: 진행자 출제전/개인전, 참가자 출제전/팀전 이런식으로
-// 붙어야되는거지 -- both badges on every card, not just MATH_GAME, and
-// never repeating the same 개인전/팀전 text twice).
+// Single badge per card now: the 3 top-level types (진행자출제전/
+// 참가자출제전/두뇌게임). The old second 개인전/팀전 badge is gone --
+// team-ness is no longer a fixed property of the quiz's content, it's
+// chosen fresh at every "방 만들기" click (R: 같은 콘텐츠로 방을 만들 때마다
+// 개인전/팀전을 다시 선택할 수 있게), so it's shown per-ROOM instead, in
+// RoomListForQuiz's room rows.
 const TOP_LEVEL_BADGE_CLASS: Record<TopLevelGameType, string> = {
   PRESENTER_AUTHORED: "bg-zinc-100 text-zinc-600",
   PARTICIPANT_AUTHORED: "bg-blue-100 text-blue-700",
@@ -33,8 +34,6 @@ const TOP_LEVEL_BADGE_CLASS: Record<TopLevelGameType, string> = {
 // selected quizzes have, and all their game history, are destroyed along
 // with the quiz, so a warning is added to the confirm prompt whenever the
 // selection includes a quiz with room activity.
-type TeamFilter = "ALL" | "INDIVIDUAL" | "TEAM";
-
 export function QuizListGrid({ quizzes }: { quizzes: QuizListItem[] }) {
   const router = useRouter();
   // Still keyed by the underlying 5-value QuizMode (filtering logic is
@@ -42,15 +41,12 @@ export function QuizListGrid({ quizzes }: { quizzes: QuizListItem[] }) {
   // checkboxes that each toggle their whole QuizMode set at once (R:
   // 3개 유형으로 운영 -- 진행자출제전/참가자출제전/두뇌게임).
   const [selectedModes, setSelectedModes] = useState<Set<QuizMode>>(new Set());
-  const [teamFilter, setTeamFilter] = useState<TeamFilter>("ALL");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const visibleQuizzes = quizzes.filter((q) => {
     if (selectedModes.size > 0 && !selectedModes.has(q.mode)) return false;
-    if (teamFilter === "TEAM" && !q.isTeamMode) return false;
-    if (teamFilter === "INDIVIDUAL" && q.isTeamMode) return false;
     return true;
   });
 
@@ -68,11 +64,6 @@ export function QuizListGrid({ quizzes }: { quizzes: QuizListItem[] }) {
     // Switching the filter can hide already-selected quizzes -- clearing
     // the selection here avoids a hidden card getting force-deleted by
     // "선택 삭제" without the presenter seeing it in the list anymore.
-    setSelected(new Set());
-  }
-
-  function handleTeamFilterChange(next: TeamFilter) {
-    setTeamFilter(next);
     setSelected(new Set());
   }
 
@@ -122,7 +113,6 @@ export function QuizListGrid({ quizzes }: { quizzes: QuizListItem[] }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <ModeFilterDropdown selectedModes={selectedModes} onToggle={toggleTopLevelFilter} />
-          <TeamFilterDropdown value={teamFilter} onChange={handleTeamFilterChange} />
         </div>
         {quizzes.length > 0 && (
           <div className="flex items-center gap-2">
@@ -238,72 +228,6 @@ function ModeFilterDropdown({
   );
 }
 
-// Single-select radio dropdown (전체/개인전/팀전) sitting next to
-// ModeFilterDropdown -- mirrors its button+panel structure but with
-// radio buttons since 개인전/팀전/전체 are mutually exclusive, unlike the
-// mode filter's multi-select checkboxes.
-function TeamFilterDropdown({
-  value,
-  onChange,
-}: {
-  value: "ALL" | "INDIVIDUAL" | "TEAM";
-  onChange: (value: "ALL" | "INDIVIDUAL" | "TEAM") => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(e: MouseEvent) {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
-
-  const options: { value: "ALL" | "INDIVIDUAL" | "TEAM"; label: string }[] = [
-    { value: "ALL", label: "전체" },
-    { value: "INDIVIDUAL", label: "개인전" },
-    { value: "TEAM", label: "팀전" },
-  ];
-  const label = `개인전/팀전: ${options.find((o) => o.value === value)!.label}`;
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 transition-colors hover:bg-zinc-50"
-      >
-        {label}
-        <span className="text-xs text-zinc-400">{open ? "▲" : "▼"}</span>
-      </button>
-      {open && (
-        <div className="absolute left-0 top-full z-10 mt-1 w-36 rounded-md border border-zinc-200 bg-white p-2 shadow-md">
-          {options.map((option) => (
-            <label
-              key={option.value}
-              className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50"
-            >
-              <input
-                type="radio"
-                name="team-filter"
-                checked={value === option.value}
-                onChange={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                className="h-3.5 w-3.5"
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function QuizCard({
   quiz,
   checked,
@@ -326,36 +250,29 @@ function QuizCard({
         />
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-medium text-zinc-900">{quiz.title}</p>
-          {/* Two independent badges on every card, never repeating the
-              same text (R: 진행자 출제전/개인전, 참가자 출제전/팀전 이런식으로
-              마커가 붙어야되는거지) -- first is the top-level type, second
-              is 개인전/팀전 within that type. */}
+          {/* Just the top-level type badge now -- the 개인전/팀전 badge
+              that used to sit next to it is gone from here (see
+              RoomListForQuiz's per-room marker instead): team-ness is no
+              longer fixed per quiz, so a single card-level badge could
+              no longer describe every one of its rooms correctly (R: 같은
+              콘텐츠로 방을 만들 때마다 개인전/팀전을 다시 선택할 수 있게). */}
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-medium ${TOP_LEVEL_BADGE_CLASS[topLevel]}`}
           >
             {TOP_LEVEL_LABEL[topLevel]}
           </span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-              quiz.isTeamMode
-                ? "bg-purple-100 text-purple-700"
-                : "bg-amber-100 text-amber-700"
-            }`}
-          >
-            {quiz.isTeamMode ? "팀전" : "개인전"}
-          </span>
         </div>
       </div>
 
       {mode === "GROUP" || mode === "SOLO" || mode === "MATH_GAME" ? (
-        <GroupModeQuizRowActions quizId={quiz.id} rooms={quiz.rooms} />
-      ) : (
-        <QuizListActions
+        <GroupModeQuizRowActions
           quizId={quiz.id}
           mode={mode}
+          mathSubgame={quiz.mathSubgame}
           rooms={quiz.rooms}
-          questionCount={quiz.questionCount}
         />
+      ) : (
+        <QuizListActions quizId={quiz.id} rooms={quiz.rooms} questionCount={quiz.questionCount} />
       )}
     </div>
   );
