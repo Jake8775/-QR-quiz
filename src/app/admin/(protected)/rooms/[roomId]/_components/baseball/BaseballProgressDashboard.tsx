@@ -24,6 +24,7 @@ export function BaseballProgressDashboard({
   guessHistory,
   roundResults,
   revealedAnswer,
+  standings,
   participantCount,
   onForcePass,
   onForceFinishRound,
@@ -39,6 +40,7 @@ export function BaseballProgressDashboard({
   guessHistory: BaseballGuessRow[];
   roundResults: { roundIndex: number; winnerNickname: string | null }[];
   revealedAnswer: string | null;
+  standings: { nickname: string; roundWins: number; rank: number }[];
   participantCount: number;
   onForcePass: () => void;
   onForceFinishRound: () => void;
@@ -63,6 +65,7 @@ export function BaseballProgressDashboard({
   const currentRoundWinner = roundResults.find(
     (r) => r.roundIndex === currentRoundIndex,
   )?.winnerNickname;
+  const topStandings = standings.slice(0, 4);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-4">
@@ -160,6 +163,26 @@ export function BaseballProgressDashboard({
       )}
 
       <div className="mt-2 w-full max-w-3xl">
+        <p className="mb-2 text-base font-medium text-zinc-500">현재 순위 (상위 4명)</p>
+        {topStandings.length === 0 ? (
+          <p className="text-sm text-zinc-400">아직 기록이 없습니다.</p>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            {topStandings.map((s) => (
+              <div
+                key={s.nickname}
+                className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2.5 text-lg"
+              >
+                <span className="w-6 text-zinc-400">{s.rank}</span>
+                <span className="flex-1 truncate font-medium text-zinc-700">{s.nickname}</span>
+                <span className="font-semibold text-zinc-900">{s.roundWins}승</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="w-full max-w-3xl">
         <p className="mb-2 text-base font-medium text-zinc-500">시도 기록</p>
         <BaseballHistoryTable rows={guessHistory} allowMultiColumn />
       </div>

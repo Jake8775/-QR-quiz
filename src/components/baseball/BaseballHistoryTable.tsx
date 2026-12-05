@@ -61,9 +61,19 @@ export function BaseballHistoryTable({
             ) : (
               <>
                 <span className="tracking-widest text-zinc-500">{row.guess}</span>
-                <span className="shrink-0 font-semibold text-zinc-900">
-                  {row.strikes}S {row.balls}B {row.outs}O
-                </span>
+                {/* strikes===0 && balls===0 means every digit was a miss
+                    (outs always equals digitCount in that case) -- shown
+                    as a single red "ALL OUT" instead of "0S 0B NO" so
+                    participants can tell at a glance, without having to
+                    read three separate numbers (R: 모든 숫자가 S와 B가
+                    없다는 의미로 바로 판단하기 쉽게). */}
+                {row.strikes === 0 && row.balls === 0 ? (
+                  <span className="shrink-0 font-bold text-red-600">ALL OUT</span>
+                ) : (
+                  <span className="shrink-0 font-semibold text-zinc-900">
+                    {row.strikes}S {row.balls}B {row.outs}O
+                  </span>
+                )}
               </>
             )}
           </div>

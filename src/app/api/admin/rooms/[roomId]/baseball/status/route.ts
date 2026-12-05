@@ -112,10 +112,14 @@ export async function GET(
       : null,
   }));
 
-  const finalStandings =
-    state?.round_status === "GAME_FINISHED"
-      ? await buildBaseballFinalStandings(admin, runId, participantPayload)
-      : undefined;
+  // Always computed (not just at GAME_FINISHED) so the presenter can see
+  // a running leaderboard between rounds too, same as cube/devils-plan's
+  // `standings` -- it was previously only ever sent as `finalStandings`
+  // at the very end, so mid-game the presenter's screen showed round
+  // wins with no ranking at all (R: 라운드 사이에 순위 안보여주는게 의도된
+  // 설계인가?).
+  const standings = await buildBaseballFinalStandings(admin, runId, participantPayload);
+  const finalStandings = state?.round_status === "GAME_FINISHED" ? standings : undefined;
   // Team mode only -- an individual-mode run has no groups rows, so
   // buildBaseballTeamScores comes back [] in that case; coerced to
   // undefined here (not just left as []) so the lobby client's truthy
@@ -163,6 +167,7 @@ export async function GET(
     guessHistory,
     roundResults: roundResultPayload,
     revealedAnswer,
+    standings,
     finalStandings,
     teamScores,
   });

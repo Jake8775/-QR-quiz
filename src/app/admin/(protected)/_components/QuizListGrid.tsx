@@ -15,24 +15,15 @@ import {
 import { QuizListActions } from "./QuizListActions";
 import { GroupModeQuizRowActions } from "./GroupModeQuizRowActions";
 
-const BADGE_CLASS: Record<QuizMode, string> = {
-  NORMAL: "bg-zinc-100 text-zinc-600",
-  TEAM: "bg-purple-100 text-purple-700",
-  SOLO: "bg-amber-100 text-amber-700",
-  GROUP: "bg-blue-100 text-blue-700",
-  MATH_GAME: "bg-green-100 text-green-700",
-};
-
-// Per-card badge text -- SOLO/GROUP's labels wrap onto a second line at
-// a fixed point ("개인별"/"출제전") instead of wherever the badge's width
-// happens to force a break, so every badge in a column looks the same
-// shape regardless of the card's width.
-const BADGE_LABEL: Record<QuizMode, string> = {
-  NORMAL: "개인전",
-  TEAM: "팀전",
-  SOLO: "개인별\n출제전",
-  GROUP: "조별\n출제전",
-  MATH_GAME: "수학\n게임",
+// First badge: the 3 top-level types (진행자출제전/참가자출제전/두뇌게임),
+// not the underlying 5-value QuizMode -- a second, separate badge below
+// always shows 개인전/팀전 (R: 진행자 출제전/개인전, 참가자 출제전/팀전 이런식으로
+// 붙어야되는거지 -- both badges on every card, not just MATH_GAME, and
+// never repeating the same 개인전/팀전 text twice).
+const TOP_LEVEL_BADGE_CLASS: Record<TopLevelGameType, string> = {
+  PRESENTER_AUTHORED: "bg-zinc-100 text-zinc-600",
+  PARTICIPANT_AUTHORED: "bg-blue-100 text-blue-700",
+  BRAIN_GAME: "bg-green-100 text-green-700",
 };
 
 // A single unified list (no per-mode sections, no fixed columns) so any
@@ -326,11 +317,7 @@ function QuizCard({
   const topLevel = topLevelGameTypeOf(mode);
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3">
-      {/* min-h matches SOLO/GROUP's two-line badge height so this top row
-          is the same height across every mode -- NORMAL/TEAM's one-line
-          badge would otherwise make their row (and so the whole card)
-          shorter than SOLO/GROUP's. */}
-      <div className="flex min-h-[34px] items-center gap-2">
+      <div className="flex items-center gap-2">
         <input
           type="checkbox"
           checked={checked}
@@ -339,27 +326,26 @@ function QuizCard({
         />
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-medium text-zinc-900">{quiz.title}</p>
+          {/* Two independent badges on every card, never repeating the
+              same text (R: 진행자 출제전/개인전, 참가자 출제전/팀전 이런식으로
+              마커가 붙어야되는거지) -- first is the top-level type, second
+              is 개인전/팀전 within that type. */}
           <span
-            className={`whitespace-pre-line rounded-full px-2 py-0.5 text-center text-xs font-medium leading-tight ${BADGE_CLASS[mode]}`}
+            className={`rounded-full px-2 py-0.5 text-xs font-medium ${TOP_LEVEL_BADGE_CLASS[topLevel]}`}
           >
-            {BADGE_LABEL[mode]}
+            {TOP_LEVEL_LABEL[topLevel]}
           </span>
-          {/* Second, independent badge (R: 생성된 방의 마커에 개인전인지
-              팀전인지 추가 정보가 있으면 좋겠네) -- topLevel's own badge
-              above already distinguishes 진행자출제전/참가자출제전/두뇌게임,
-              this one separately marks 개인전 vs 팀전 within that type. */}
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
               quiz.isTeamMode
                 ? "bg-purple-100 text-purple-700"
-                : "bg-zinc-100 text-zinc-600"
+                : "bg-amber-100 text-amber-700"
             }`}
           >
             {quiz.isTeamMode ? "팀전" : "개인전"}
           </span>
         </div>
       </div>
-      <p className="-mt-2 text-xs text-zinc-400">{TOP_LEVEL_LABEL[topLevel]}</p>
 
       {mode === "GROUP" || mode === "SOLO" || mode === "MATH_GAME" ? (
         <GroupModeQuizRowActions quizId={quiz.id} rooms={quiz.rooms} />

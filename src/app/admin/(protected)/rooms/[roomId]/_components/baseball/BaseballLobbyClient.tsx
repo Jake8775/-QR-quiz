@@ -23,6 +23,7 @@ type BaseballStatusResponse = {
   guessHistory: BaseballGuessRow[];
   roundResults: { roundIndex: number; winnerNickname: string | null }[];
   revealedAnswer: string | null;
+  standings: { nickname: string; roundWins: number; rank: number }[];
   finalStandings?: { nickname: string; roundWins: number; rank: number }[];
   teamScores?: {
     groupId: string;
@@ -180,6 +181,7 @@ export function BaseballLobbyClient({
           guessHistory={data.guessHistory}
           roundResults={data.roundResults}
           revealedAnswer={data.revealedAnswer}
+          standings={data.standings}
           participantCount={data.participants.length}
           onForcePass={() => callAction("baseball/force-pass")}
           onForceFinishRound={() => callAction("baseball/force-finish-round")}

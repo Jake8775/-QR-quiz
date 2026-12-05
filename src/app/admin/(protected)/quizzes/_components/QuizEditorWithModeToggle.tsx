@@ -11,12 +11,15 @@ type ToggleMode = "NORMAL" | "TEAM";
 // presenter picks the mode on this single page instead of via two
 // separate /quizzes/new vs /quizzes/new-team routes (R: 퀴즈 생성시 제일
 // 상단에서 개인전인지 팀전인지 선택하고 다른건 하던대로 하면 되는거잖아).
-// key={mode} resets QuizEditor's internal question-draft state on
-// toggle so switching modes doesn't carry over half-written questions
-// under the wrong mode. QuizEditor keeps its own mx-auto max-w-2xl
-// px-4 py-8 wrapper untouched (so the standalone /new, /new-team
-// routes still render identically) -- this just adds a small toggle
-// strip above it with matching horizontal alignment.
+// Deliberately NOT keyed by mode -- NORMAL and TEAM share the exact
+// same title/question-draft shape (mode only changes the heading text
+// and which value gets passed to saveQuizAction), so a presenter
+// toggling back and forth while drafting must not lose anything they
+// already typed (R: 공유할수 있는 정보는 왔다갔다 하더라도 보존되어야지).
+// QuizEditor keeps its own mx-auto max-w-2xl px-4 py-8 wrapper untouched
+// (so the standalone /new, /new-team routes still render identically)
+// -- this just adds a small toggle strip above it with matching
+// horizontal alignment.
 export function QuizEditorWithModeToggle() {
   const [mode, setMode] = useState<ToggleMode>("NORMAL");
 
@@ -46,7 +49,7 @@ export function QuizEditorWithModeToggle() {
           팀전
         </button>
       </div>
-      <QuizEditor key={mode} initialData={null} mode={mode} />
+      <QuizEditor initialData={null} mode={mode} />
     </div>
   );
 }
