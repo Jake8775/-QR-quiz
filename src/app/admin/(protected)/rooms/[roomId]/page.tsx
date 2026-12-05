@@ -5,6 +5,7 @@ import { LobbyClient } from "./_components/LobbyClient";
 import { BaseballLobbyClient } from "./_components/baseball/BaseballLobbyClient";
 import { DevilsPlanLobbyClient } from "./_components/devilsPlan/DevilsPlanLobbyClient";
 import { CubeLobbyClient } from "./_components/cube/CubeLobbyClient";
+import { MathTowerLobbyClient } from "./_components/mathTower/MathTowerLobbyClient";
 
 async function resolveOrigin() {
   if (process.env.NEXT_PUBLIC_APP_URL) {
@@ -43,6 +44,16 @@ export default async function RoomLobbyPage({
   if (room.mode === "MATH_GAME" && room.mathSubgame === "CUBE_SPATIAL") {
     return (
       <CubeLobbyClient
+        roomId={room.id}
+        quizId={room.quizId}
+        joinUrl={joinUrl}
+        quizTitle={room.quizTitle}
+      />
+    );
+  }
+  if (room.mode === "MATH_GAME" && room.mathSubgame === "MATH_TOWER") {
+    return (
+      <MathTowerLobbyClient
         roomId={room.id}
         quizId={room.quizId}
         joinUrl={joinUrl}

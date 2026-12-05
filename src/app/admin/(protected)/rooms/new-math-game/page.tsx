@@ -39,6 +39,16 @@ export default function NewMathGamePage() {
             9개의 숫자/연산자 조합으로 목표 숫자를 만드는 게임
           </p>
         </Link>
+
+        <Link
+          href="/admin/rooms/new-math-tower"
+          className="rounded-xl border-2 border-zinc-300 p-6 transition-colors hover:border-zinc-900"
+        >
+          <p className="text-lg font-medium text-zinc-900">수식의탑</p>
+          <p className="mt-1 text-sm text-zinc-500">
+            블록을 층층이 쌓아 목표 숫자를 만드는 게임, 누구든 동시에 제출할 수 있어요
+          </p>
+        </Link>
       </div>
     </div>
   );

@@ -1,0 +1,162 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { resolveExpiredRound } from "@/lib/mathTowerGame/resolveExpiredRound";
+import { buildMathTowerStandings } from "@/lib/mathTowerGame/scoreboard";
+import { buildMathTowerTeamTotals } from "@/lib/mathTowerGame/teamTotals";
+import {
+  fetchRoundProgressRows,
+  participantSolvedCombos,
+  teamSolvedCombos,
+} from "@/lib/mathTowerGame/progress";
+
+const PARTICIPANT_COOKIE = "qz_participant";
+
+// Participant poll, 2.5s interval -- lives under /room/[joinCode]/math-tower
+// (not /api/room/...) for the same qz_participant cookie path-scope
+// reason as every other participant-facing route. Unlike devils-plan's
+// state route, there is no isMyTurn/holderNickname/claimExpiresAt --
+// nobody holds a turn in this game (R: 락 없는 동시제출형, 모두가 항상
+// 제출 가능).
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ joinCode: string }> },
+) {
+  const { joinCode } = await params;
+  const cookieStore = await cookies();
+  const sessionId = cookieStore.get(PARTICIPANT_COOKIE)?.value;
+  if (!sessionId) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const admin = createAdminClient();
+
+  const { data: room } = await admin
+    .from("rooms")
+    .select("active_run_id")
+    .eq("public_join_code", joinCode)
+    .maybeSingle();
+  if (!room || !room.active_run_id) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+  const runId = room.active_run_id;
+
+  const { data: run } = await admin
+    .from("quiz_runs")
+    .select("id, status")
+    .eq("id", runId)
+    .maybeSingle();
+  if (!run) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+
+  const { data: participant } = await admin
+    .from("participants")
+    .select("id, nickname, group_id")
+    .eq("participant_session_id", sessionId)
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (!participant) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+
+  const { data: settings } = await admin
+    .from("math_tower_settings")
+    .select("round_count, time_limit_seconds")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (!settings) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+
+  const state = await resolveExpiredRound(admin, runId);
+  const currentRoundIndex = state?.current_round_index ?? 0;
+  const isTeamMode = participant.group_id !== null;
+
+  const { data: round } = await admin
+    .from("math_tower_rounds")
+    .select("blocks, layer_count, target_number")
+    .eq("run_id", runId)
+    .eq("round_index", currentRoundIndex)
+    .maybeSingle();
+
+  const { data: roundAnswers } = await admin
+    .from("math_tower_round_answers")
+    .select("id, display_expression")
+    .eq("run_id", runId)
+    .eq("round_index", currentRoundIndex);
+
+  const totalAnswerCount = roundAnswers?.length ?? 0;
+  const displayExpressionByAnswerId = new Map(
+    (roundAnswers ?? []).map((a) => [a.id, a.display_expression]),
+  );
+
+  const progressRows = await fetchRoundProgressRows(admin, runId, currentRoundIndex);
+  const mySolvedCombos = isTeamMode
+    ? teamSolvedCombos(progressRows, participant.group_id!, displayExpressionByAnswerId)
+    : participantSolvedCombos(progressRows, participant.id, displayExpressionByAnswerId);
+
+  // Only populated once the round has actually ended -- every combo is
+  // revealed to everyone regardless of who solved what (R: 라운드 종료시
+  // 모든 정답 조합을 전원에게 공개).
+  const allCombos =
+    state?.round_status === "ROUND_FINISHED"
+      ? (roundAnswers ?? []).map((a) => ({ displayExpression: a.display_expression }))
+      : [];
+
+  // Scoped to the current round only -- attemptHistory is a per-round
+  // scratch log, not a cumulative one across the whole run (same
+  // convention as every other brain game).
+  const { data: participants } = await admin
+    .from("participants")
+    .select("id, nickname")
+    .eq("run_id", runId);
+  const nicknameById = new Map((participants ?? []).map((p) => [p.id, p.nickname]));
+
+  const { data: attempts } = await admin
+    .from("math_tower_attempts")
+    .select("round_index, participant_id, display_expression, result, points_delta, submitted_at")
+    .eq("run_id", runId)
+    .eq("round_index", currentRoundIndex)
+    .order("submitted_at", { ascending: true });
+
+  const attemptHistory = (attempts ?? []).map((a) => ({
+    roundIndex: a.round_index,
+    nickname: nicknameById.get(a.participant_id) ?? "알수없음",
+    displayExpression: a.display_expression,
+    result: a.result,
+    pointsDelta: a.points_delta,
+  }));
+
+  // standings/teamTotals computed every poll (not just at
+  // GAME_FINISHED) so an in-progress live leaderboard can render during
+  // QUESTION_OPEN too -- finalStandings/finalTeamTotals stay the
+  // GAME_FINISHED-only fields the winner banner relies on.
+  const standings = isTeamMode ? [] : await buildMathTowerStandings(admin, runId, participants ?? []);
+  const teamTotals = isTeamMode ? await buildMathTowerTeamTotals(admin, runId) : [];
+  const finalStandings = state?.round_status === "GAME_FINISHED" ? standings : undefined;
+  const finalTeamTotals = state?.round_status === "GAME_FINISHED" ? teamTotals : undefined;
+
+  return NextResponse.json({
+    status: run.status,
+    isTeamMode,
+    myGroupId: participant.group_id,
+    roundStatus: state?.round_status ?? "OPEN",
+    roundOpenedAt: state?.round_opened_at ?? null,
+    timeLimitSeconds: settings.time_limit_seconds,
+    currentRoundIndex,
+    roundCount: settings.round_count,
+    blocks: round?.blocks ?? null,
+    layerCount: round?.layer_count ?? null,
+    targetNumber: round?.target_number ?? null,
+    totalAnswerCount,
+    mySolvedCount: mySolvedCombos.length,
+    mySolvedCombos,
+    allCombos,
+    attemptHistory,
+    standings: isTeamMode ? undefined : standings,
+    teamTotals: isTeamMode ? teamTotals : undefined,
+    finalStandings,
+    finalTeamTotals,
+  });
+}

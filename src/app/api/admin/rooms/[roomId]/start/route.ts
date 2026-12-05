@@ -10,6 +10,7 @@ import {
 import { startBaseballRun } from "@/lib/baseballGame/startRun";
 import { startDevilsPlanRun } from "@/lib/devilsPlan/startRun";
 import { startCubeRun } from "@/lib/cubeGame/startRun";
+import { startMathTowerRun } from "@/lib/mathTowerGame/startRun";
 
 export async function POST(
   _request: Request,
@@ -93,6 +94,17 @@ export async function POST(
     if (isMathGameTeamMode) {
       await snapshotGroupMembership(admin, run.id);
     }
+    return NextResponse.json({ ok: true });
+  }
+  if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "MATH_TOWER") {
+    const result = await startMathTowerRun(supabase, run.id);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    // No snapshotGroupMembership call -- math-tower team scoring
+    // (teamTotals.ts) aggregates math_tower_attempts.points_delta
+    // directly by group_id, unlike the other 3 brain games'
+    // member_snapshot-based averaging, so there's nothing to snapshot.
     return NextResponse.json({ ok: true });
   }
   if (quiz?.mode === "MATH_GAME") {

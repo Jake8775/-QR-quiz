@@ -7,6 +7,7 @@ import { GroupWorkspace } from "./_components/GroupWorkspace";
 import { BaseballParticipantClient } from "./_components/baseball/BaseballParticipantClient";
 import { DevilsPlanParticipantClient } from "./_components/devilsPlan/DevilsPlanParticipantClient";
 import { CubeParticipantClient } from "./_components/cube/CubeParticipantClient";
+import { MathTowerParticipantClient } from "./_components/mathTower/MathTowerParticipantClient";
 
 const PARTICIPANT_COOKIE = "qz_participant";
 
@@ -89,6 +90,15 @@ export default async function RoomPage({
       if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "CUBE_SPATIAL") {
         return (
           <CubeParticipantClient
+            joinCode={joinCode}
+            quizTitle={quizTitle}
+            nickname={participant.nickname}
+          />
+        );
+      }
+      if (quiz?.mode === "MATH_GAME" && quiz.math_subgame === "MATH_TOWER") {
+        return (
+          <MathTowerParticipantClient
             joinCode={joinCode}
             quizTitle={quizTitle}
             nickname={participant.nickname}

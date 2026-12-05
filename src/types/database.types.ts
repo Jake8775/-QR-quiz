@@ -6,7 +6,11 @@ export type QuizRunStatus =
   | "FINISHED";
 
 export type QuizMode = "NORMAL" | "GROUP" | "TEAM" | "SOLO" | "MATH_GAME";
-export type MathSubgame = "BASEBALL" | "DEVILS_PLAN" | "CUBE_SPATIAL";
+export type MathSubgame =
+  | "BASEBALL"
+  | "DEVILS_PLAN"
+  | "CUBE_SPATIAL"
+  | "MATH_TOWER";
 export type GroupStatus = "DRAFTING" | "SUBMITTED" | "CONFIRMED";
 export type BaseballRoundStatus =
   | "TURN_ACTIVE"
@@ -25,6 +29,12 @@ export type CubeRoundStatus =
   | "ROUND_FINISHED"
   | "GAME_FINISHED";
 export type CubeAttemptResult = "CORRECT" | "WRONG" | "TIMEOUT";
+export type MathTowerRoundStatus = "OPEN" | "ROUND_FINISHED" | "GAME_FINISHED";
+export type MathTowerAttemptResult = "CORRECT" | "WRONG";
+export type MathTowerBlock = {
+  operator: "+" | "-" | "*" | "/";
+  number: number;
+};
 
 export interface Database {
   public: {
@@ -1103,6 +1113,189 @@ export interface Database {
           participant_id?: string;
           submitted_value?: number;
           result?: CubeAttemptResult;
+          points_delta?: number;
+          submitted_at?: string;
+        };
+      };
+      math_tower_settings: {
+        Row: {
+          run_id: string;
+          round_count: number;
+          time_limit_seconds: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter: boolean;
+          created_at: string;
+        };
+        Insert: {
+          run_id: string;
+          round_count: number;
+          time_limit_seconds?: number;
+          correct_points: number;
+          wrong_points: number;
+          answer_visible_to_presenter?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          round_count?: number;
+          time_limit_seconds?: number;
+          correct_points?: number;
+          wrong_points?: number;
+          answer_visible_to_presenter?: boolean;
+          created_at?: string;
+        };
+      };
+      math_tower_rounds: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          layer_count: number;
+          blocks: MathTowerBlock[];
+          target_number: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          layer_count: number;
+          blocks: MathTowerBlock[];
+          target_number: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          layer_count?: number;
+          blocks?: MathTowerBlock[];
+          target_number?: number;
+          created_at?: string;
+        };
+      };
+      // Server-only, same isolation rationale as devils_plan_round_answers above.
+      math_tower_round_answers: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          display_expression: string;
+          block_index_options: number[][];
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          display_expression: string;
+          block_index_options: number[][];
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          display_expression?: string;
+          block_index_options?: number[][];
+        };
+      };
+      math_tower_game_state: {
+        Row: {
+          run_id: string;
+          current_round_index: number;
+          round_status: MathTowerRoundStatus;
+          round_opened_at: string;
+          status_version: number;
+          updated_at: string;
+        };
+        Insert: {
+          run_id: string;
+          current_round_index?: number;
+          round_status?: MathTowerRoundStatus;
+          round_opened_at?: string;
+          status_version?: number;
+          updated_at?: string;
+        };
+        Update: {
+          run_id?: string;
+          current_round_index?: number;
+          round_status?: MathTowerRoundStatus;
+          round_opened_at?: string;
+          status_version?: number;
+          updated_at?: string;
+        };
+      };
+      // Server-only, same isolation rationale as devils_plan_round_answers above.
+      // Never expose a participant's own row set directly to clients --
+      // it would reveal exactly which combos another participant/team
+      // has solved. All client-facing reads go through aggregated
+      // queries in src/lib/mathTowerGame/progress.ts.
+      math_tower_answer_progress: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          answer_id: string;
+          participant_id: string;
+          group_id: string | null;
+          points_awarded: number;
+          solved_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          answer_id: string;
+          participant_id: string;
+          group_id?: string | null;
+          points_awarded: number;
+          solved_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          answer_id?: string;
+          participant_id?: string;
+          group_id?: string | null;
+          points_awarded?: number;
+          solved_at?: string;
+        };
+      };
+      math_tower_attempts: {
+        Row: {
+          id: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          group_id: string | null;
+          block_indices: number[];
+          display_expression: string;
+          result: MathTowerAttemptResult;
+          points_delta: number;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          round_index: number;
+          participant_id: string;
+          group_id?: string | null;
+          block_indices: number[];
+          display_expression: string;
+          result: MathTowerAttemptResult;
+          points_delta: number;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          run_id?: string;
+          round_index?: number;
+          participant_id?: string;
+          group_id?: string | null;
+          block_indices?: number[];
+          display_expression?: string;
+          result?: MathTowerAttemptResult;
           points_delta?: number;
           submitted_at?: string;
         };
