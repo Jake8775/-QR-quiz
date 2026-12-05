@@ -215,7 +215,13 @@ export function DevilsPlanParticipantClient({
           />
         )}
         <DevilsPlanAttemptBanner
-          key={`${data.currentRoundIndex}-${data.holderNickname}-${data.roundStatus}`}
+          // claimExpiresAt is a fresh timestamp every single claim --
+          // see BaseballParticipantClient/CubeParticipantClient's
+          // identical fix for why round/holder/status alone isn't
+          // always enough to force a remount. DevilsPlanAttemptBanner
+          // also has its own internal belt-and-suspenders reset (see
+          // its comment), so this is defense in depth, not the only fix.
+          key={`${data.currentRoundIndex}-${data.holderNickname}-${data.roundStatus}-${data.claimExpiresAt}`}
           isMyTurn={data.isMyTurn}
           holderNickname={data.holderNickname}
           roundStatus={data.roundStatus}

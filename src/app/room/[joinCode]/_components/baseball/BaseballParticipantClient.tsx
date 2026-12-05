@@ -143,7 +143,13 @@ export function BaseballParticipantClient({
           />
         )}
         <BaseballTurnBanner
-          key={`${data.currentRoundIndex}-${data.currentTurnNickname}-${data.roundStatus}`}
+          // turnExpiresAt is a fresh timestamp every single turn hand-off
+          // (including the same participant getting the turn back, e.g.
+          // solo play or a small group) -- round/nickname/status alone
+          // can repeat identically between two consecutive turns, which
+          // left a stale guess sitting in the keypad until "지우기" was
+          // pressed by hand (reported bug: 전에 입력한 숫자가 그대로 남아있음).
+          key={`${data.currentRoundIndex}-${data.currentTurnNickname}-${data.roundStatus}-${data.turnExpiresAt}`}
           isMyTurn={data.isMyTurn}
           currentTurnNickname={data.currentTurnNickname}
           roundStatus={data.roundStatus}
@@ -154,6 +160,7 @@ export function BaseballParticipantClient({
           revealedAnswer={data.revealedAnswer}
           isLastRound={data.currentRoundIndex + 1 >= data.roundCount}
           digitCount={data.digitCount}
+          turnExpiresAt={data.turnExpiresAt}
           onSubmitGuess={handleSubmitGuess}
           submitting={submitting}
           error={actionError}

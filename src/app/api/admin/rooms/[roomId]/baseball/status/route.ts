@@ -24,13 +24,15 @@ export async function GET(
 
   const { data: room } = await supabase
     .from("rooms")
-    .select("id, active_run_id")
+    .select("id, active_run_id, quizzes(math_game_team_mode)")
     .eq("id", roomId)
     .maybeSingle();
   if (!room || !room.active_run_id) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
   const runId = room.active_run_id;
+  const quiz = Array.isArray(room.quizzes) ? room.quizzes[0] : room.quizzes;
+  const isTeamMode = quiz?.math_game_team_mode === true;
 
   const { data: run } = await supabase
     .from("quiz_runs")
@@ -151,6 +153,7 @@ export async function GET(
 
   return NextResponse.json({
     status: run.status,
+    isTeamMode,
     settings: {
       digitCount: settings.digit_count,
       roundCount: settings.round_count,

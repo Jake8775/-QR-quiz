@@ -14,6 +14,7 @@ export function CubeAttemptBanner({
   isMyTurn,
   holderNickname,
   roundStatus,
+  claimExpiresAt,
   onClaim,
   onSubmit,
   submitting,
@@ -22,12 +23,26 @@ export function CubeAttemptBanner({
   isMyTurn: boolean;
   holderNickname: string | null;
   roundStatus: RoundStatus;
+  claimExpiresAt: string | null;
   onClaim: () => void;
   onSubmit: (value: number) => void;
   submitting: boolean;
   error: string | null;
 }) {
   const [inputValue, setInputValue] = useState("");
+
+  // Belt-and-suspenders reset, done during render (not an effect) so it
+  // takes effect before this render ever paints a stale value -- same
+  // defense-in-depth as DevilsPlanAttemptBanner's identical guard (the
+  // parent's key already includes claimExpiresAt too, so this only
+  // matters if that remount is ever bypassed). claimExpiresAt is a
+  // fresh timestamp on every single claim, including the same
+  // participant re-claiming.
+  const [lastClaimExpiresAt, setLastClaimExpiresAt] = useState(claimExpiresAt);
+  if (claimExpiresAt !== lastClaimExpiresAt) {
+    setLastClaimExpiresAt(claimExpiresAt);
+    setInputValue("");
+  }
 
   const parsedValue = inputValue.trim() === "" ? null : Number(inputValue);
   const canSubmit =

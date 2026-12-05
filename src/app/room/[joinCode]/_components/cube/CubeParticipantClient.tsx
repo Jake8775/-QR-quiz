@@ -185,10 +185,16 @@ export function CubeParticipantClient({
           />
         )}
         <CubeAttemptBanner
-          key={`${data.currentRoundIndex}-${data.holderNickname}-${data.roundStatus}`}
+          // claimExpiresAt is a fresh timestamp every single claim
+          // (including the same participant re-claiming) -- see
+          // BaseballParticipantClient's identical fix for why
+          // round/holder/status alone isn't always enough to force a
+          // remount (reported bug: 전에 입력한 숫자가 그대로 남아있음).
+          key={`${data.currentRoundIndex}-${data.holderNickname}-${data.roundStatus}-${data.claimExpiresAt}`}
           isMyTurn={data.isMyTurn}
           holderNickname={data.holderNickname}
           roundStatus={data.roundStatus}
+          claimExpiresAt={data.claimExpiresAt}
           onClaim={handleClaim}
           onSubmit={handleSubmit}
           submitting={submitting}

@@ -15,6 +15,7 @@ export function BaseballTurnBanner({
   revealedAnswer,
   isLastRound,
   digitCount,
+  turnExpiresAt,
   onSubmitGuess,
   submitting,
   error,
@@ -26,14 +27,29 @@ export function BaseballTurnBanner({
   revealedAnswer: string | null;
   isLastRound: boolean;
   digitCount: number;
+  turnExpiresAt: string | null;
   onSubmitGuess: (guess: string) => void;
   submitting: boolean;
   error: string | null;
 }) {
-  // Caller re-mounts this component (keyed by turnExpiresAt) each time a
-  // new turn starts, so `guess` only ever needs to initialize once per
-  // turn -- same pattern as QuestionView's localSubmitted/remaining.
+  // Caller re-mounts this component (keyed by round/nickname/status AND
+  // turnExpiresAt) each time a new turn starts, so `guess` only ever
+  // needs to initialize once per turn -- same pattern as QuestionView's
+  // localSubmitted/remaining.
   const [guess, setGuess] = useState("");
+
+  // Belt-and-suspenders reset, done during render (not an effect) --
+  // same defense-in-depth as CubeAttemptBanner/DevilsPlanAttemptBanner's
+  // identical guard, in case the parent's key is ever bypassed (e.g. a
+  // batched update that skips an intermediate render). turnExpiresAt is
+  // a fresh timestamp on every single turn hand-off, including the same
+  // participant getting the turn right back (reported bug: 전에 입력한
+  // 숫자가 그대로 남아있음).
+  const [lastTurnExpiresAt, setLastTurnExpiresAt] = useState(turnExpiresAt);
+  if (turnExpiresAt !== lastTurnExpiresAt) {
+    setLastTurnExpiresAt(turnExpiresAt);
+    setGuess("");
+  }
 
   if (isMyTurn && roundStatus === "TURN_ACTIVE") {
     return (

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { JoinQr } from "../JoinQr";
 import { GameEndActions } from "../GameEndActions";
+import { GroupModeLobbyDashboard } from "../GroupModeLobbyDashboard";
 import { BaseballProgressDashboard } from "./BaseballProgressDashboard";
 import { BaseballWinnerBoard } from "./BaseballWinnerBoard";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
@@ -12,8 +13,44 @@ type Participant = { id: string; nickname: string; online: boolean; seatNumber: 
 type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
 type RoundStatus = "TURN_ACTIVE" | "ROUND_FINISHED" | "GAME_FINISHED";
 
+type GroupData = {
+  id: string;
+  name: string;
+  pin: string;
+  status: "DRAFTING" | "SUBMITTED" | "CONFIRMED";
+  statusVersion: number;
+  rejectionComment: string | null;
+  members: { id: string; nickname: string; online: boolean }[];
+  slots: {
+    id: string;
+    slotIndex: number;
+    questionText: string;
+    options: { tempId: string; optionText: string }[];
+    correctOptionTempId: string | null;
+    complete: boolean;
+    lockedBy: string | null;
+    presenterComment: string | null;
+    presenterEdited: boolean;
+  }[];
+  completeCount: number;
+  totalSlots: number;
+  lastActivityAt: string | null;
+};
+
+type GroupsResponse = {
+  groups: GroupData[];
+  allConfirmed: boolean;
+  populatedGroupCount: number;
+  settings: { optionsCount: number } | null;
+};
+
 type BaseballStatusResponse = {
   status: RunStatus;
+  // MATH_GAME team mode -- when true, teams were pre-confirmed at room
+  // creation (createConfirmedGroups) and the presenter needs the same
+  // PIN-management screen GROUP/TEAM already use, not the plain
+  // nickname-list LOBBY every individual-mode MATH_GAME room gets.
+  isTeamMode: boolean;
   settings: { digitCount: number; roundCount: number; timeLimitSeconds: number };
   participants: Participant[];
   currentRoundIndex: number;
@@ -45,9 +82,11 @@ export function BaseballLobbyClient({
   quizTitle: string;
 }) {
   const [data, setData] = useState<BaseballStatusResponse | null>(null);
+  const [groupsData, setGroupsData] = useState<GroupsResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const pollRef = useRef<() => Promise<void>>(async () => {});
+  const pollGroupsRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +118,33 @@ export function BaseballLobbyClient({
     };
   }, [roomId]);
 
+  // Same shared /groups endpoint GROUP/SOLO/TEAM use for PIN management
+  // -- only polled while this is a team-mode room still in LOBBY (see
+  // LobbyClient.tsx's identical pattern for GROUP/SOLO).
+  useEffect(() => {
+    if (!data?.isTeamMode || data.status !== "LOBBY") return;
+    let cancelled = false;
+
+    async function poll() {
+      try {
+        const res = await fetch(`/api/admin/rooms/${roomId}/groups`);
+        if (!res.ok) return;
+        const json = (await res.json()) as GroupsResponse;
+        if (!cancelled) setGroupsData(json);
+      } catch {
+        // Transient network error — next poll tick will retry.
+      }
+    }
+    pollGroupsRef.current = poll;
+
+    poll();
+    const interval = setInterval(poll, 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [roomId, data?.isTeamMode, data?.status]);
+
   async function callAction(path: string) {
     setSubmitting(true);
     setActionError(null);
@@ -103,6 +169,39 @@ export function BaseballLobbyClient({
     content = (
       <div className="flex min-h-screen items-center justify-center">
         <p className="text-sm text-zinc-400">불러오는 중...</p>
+      </div>
+    );
+  } else if (data.status === "LOBBY" && data.isTeamMode) {
+    // Team mode: teams were pre-confirmed at room creation (no member
+    // drafting/review step), so this is mostly a PIN-announcement
+    // screen -- same component GROUP/SOLO/TEAM already use for it
+    // (R: 참가자 출제전의 팀전하고 동일한 대기방이 만들어져야지).
+    content = (
+      <div className="flex min-h-screen flex-col px-6 py-8">
+        {actionError && (
+          <p className="mb-4 text-center text-sm text-red-600">{actionError}</p>
+        )}
+
+        <div className="mx-auto mb-6 flex flex-col items-center gap-2">
+          <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
+          <JoinQr joinUrl={joinUrl} />
+        </div>
+
+        {!groupsData ? (
+          <p className="text-center text-sm text-zinc-400">불러오는 중...</p>
+        ) : (
+          <GroupModeLobbyDashboard
+            roomId={roomId}
+            groups={groupsData.groups}
+            allConfirmed={groupsData.allConfirmed}
+            onChanged={() => pollGroupsRef.current()}
+            onStart={() => callAction("start")}
+            startDisabled={!groupsData.allConfirmed || groupsData.populatedGroupCount < 2}
+            startSubmitting={submitting}
+            optionsCount={groupsData.settings?.optionsCount ?? 4}
+            insufficientGroups={groupsData.populatedGroupCount < 2}
+          />
+        )}
       </div>
     );
   } else if (data.status === "LOBBY") {
