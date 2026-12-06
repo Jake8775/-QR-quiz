@@ -237,12 +237,21 @@ export async function POST(
 
   let everyoneFinished = false;
   if (isTeamMode) {
-    const { data: groups } = await admin.from("groups").select("id").eq("run_id", runId);
-    everyoneFinished = haveAllTeamsFinished(
-      progressRows,
-      (groups ?? []).map((g) => g.id),
-      totalAnswerCount,
-    );
+    // Only teams with at least one PARTICIPANT count -- createConfirmedGroups
+    // pre-creates groupCount groups up front, before anyone has joined/
+    // picked a team via PIN, so a group nobody ever joined would never
+    // have any progress rows and would permanently block this check
+    // (0 >= totalAnswerCount is never true), silently preventing the
+    // round from ever auto-finishing (R: 모든 조가 정답을 모두 맞혔는데
+    // 라운드가 자동종료되지 않는 버그). The `groups` table itself has no
+    // member count, so derive "occupied" group ids from participants.
+    const { data: occupiedParticipants } = await admin
+      .from("participants")
+      .select("group_id")
+      .eq("run_id", runId)
+      .not("group_id", "is", null);
+    const occupiedGroupIds = [...new Set((occupiedParticipants ?? []).map((p) => p.group_id!))];
+    everyoneFinished = haveAllTeamsFinished(progressRows, occupiedGroupIds, totalAnswerCount);
   } else {
     const { data: participants } = await admin
       .from("participants")
