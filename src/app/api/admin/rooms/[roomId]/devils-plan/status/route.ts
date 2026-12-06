@@ -48,9 +48,7 @@ export async function GET(
 
   const { data: settings } = await supabase
     .from("devils_plan_settings")
-    .select(
-      "round_count, time_limit_seconds, correct_points, wrong_points, answer_visible_to_presenter",
-    )
+    .select("round_count, time_limit_seconds, correct_points, wrong_points")
     .eq("run_id", runId)
     .maybeSingle();
   if (!settings) {
@@ -110,17 +108,19 @@ export async function GET(
     }));
   const remainingAnswerCount = totalAnswerCount - revealedCombos.length;
 
-  // Shown throughout the round when the presenter opted into
-  // answer_visible_to_presenter at room creation -- default true (R:
-  // 진행자는 기본적으로 답을 볼수 있는게 기본값이어야해) -- or always once
-  // ROUND_FINISHED (either naturally, every combo consumed -- in which
-  // case this is always empty -- or by a presenter skip while combos
-  // remained) regardless of the toggle, since the round is over either
-  // way. Note totalAnswerCount/remainingAnswerCount above stay
-  // unconditionally visible either way (R: 후보정답이 몇개인지는 알려줘야한다)
-  // -- only the unsolved combos' actual expressions are gated here.
+  // Unconditionally hidden until ROUND_FINISHED (either naturally, every
+  // combo consumed -- in which case this is always empty -- or by a
+  // presenter skip while combos remained), regardless of any presenter
+  // setting -- same posture as math-tower, which never exposed a toggle
+  // for this at all (R: 라운드 진행 중엔 항상 숨김, 라운드 끝나면 공개; the
+  // earlier answer_visible_to_presenter-gated version let the presenter
+  // opt into showing this live, which the room's own live screen is
+  // also what participants watch over the presenter's shoulder). Note
+  // totalAnswerCount/remainingAnswerCount above stay unconditionally
+  // visible either way (R: 후보정답이 몇개인지는 알려줘야한다) -- only the
+  // unsolved combos' actual expressions are gated here.
   const unsolvedCombos =
-    settings.answer_visible_to_presenter || state?.round_status === "ROUND_FINISHED"
+    state?.round_status === "ROUND_FINISHED"
       ? (roundAnswers ?? [])
           .filter((a) => !a.consumed_at)
           .map((a) => ({ displayExpression: a.display_expression }))
@@ -160,7 +160,6 @@ export async function GET(
       timeLimitSeconds: settings.time_limit_seconds,
       correctPoints: settings.correct_points,
       wrongPoints: settings.wrong_points,
-      answerVisibleToPresenter: settings.answer_visible_to_presenter,
     },
     participants: participantPayload,
     currentRoundIndex,

@@ -27,7 +27,6 @@ export function DevilsPlanProgressDashboard({
   unsolvedCombos,
   attemptHistory,
   standings,
-  answerVisibleToPresenter,
   onForceNextRound,
   submitting,
 }: {
@@ -47,7 +46,6 @@ export function DevilsPlanProgressDashboard({
   unsolvedCombos: { displayExpression: string }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings: Standing[];
-  answerVisibleToPresenter: boolean;
   onForceNextRound: () => void;
   submitting: boolean;
 }) {
@@ -164,7 +162,7 @@ export function DevilsPlanProgressDashboard({
         <p className="text-base text-zinc-500">
           정답 {totalAnswerCount}개 중 {totalAnswerCount - remainingAnswerCount}개 발견
         </p>
-        {!roundOver && !answerVisibleToPresenter && (
+        {!roundOver && (
           <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
             못 맞힌 정답은 비공개입니다 — 참가자가 모두 맞히거나 라운드가 끝나야 공개됩니다
           </p>

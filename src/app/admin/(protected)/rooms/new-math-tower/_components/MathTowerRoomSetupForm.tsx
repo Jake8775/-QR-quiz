@@ -38,6 +38,14 @@ export function MathTowerRoomSetupForm() {
   const [wrongPoints, setWrongPoints] = useState(300);
   const [teamMode, setTeamMode] = useState(false);
   const [groupCount, setGroupCount] = useState(4);
+  // Controls only the "새로고침" preview below (showAnswers on
+  // MathTowerBlockPreview) -- purely client-side, never sent to
+  // createMathTowerRoomAction. Same checkbox/label as devils-plan's
+  // setup form (R: 수식완성처럼 수식의탑도 새로고침 미리보기에서 정답을
+  // 숨길 수 있게) -- math-tower never had an answer_visible_to_presenter
+  // DB column at all (see docs/brain-game-rules.md 섹션 7), so there is
+  // nothing to persist here either.
+  const [answerVisibleToPresenter, setAnswerVisibleToPresenter] = useState(true);
 
   const [confirmedRounds, setConfirmedRounds] = useState<GeneratedRound[]>([]);
   const [draftRound, setDraftRound] = useState<GeneratedRound | null>(null);
@@ -66,8 +74,14 @@ export function MathTowerRoomSetupForm() {
 
   function handleConfirmRound() {
     if (!draftRound) return;
-    if (confirmedRounds.length >= roundCount) return;
-    setConfirmedRounds((prev) => [...prev, draftRound]);
+    // The roundCount check must happen INSIDE the updater (against prev,
+    // not the outer confirmedRounds.length) -- a double-fired click (some
+    // browsers/trackpads can dispatch one physical click as two click
+    // events) would otherwise read the same stale length twice, pass the
+    // guard both times, and append draftRound twice in one go, silently
+    // completing all rounds from a single round's click (R: 라운드 확정을
+    // 한 번 눌렀는데 모든 라운드가 확정됨).
+    setConfirmedRounds((prev) => (prev.length >= roundCount ? prev : [...prev, draftRound]));
     setDraftRound(null);
   }
 
@@ -190,6 +204,39 @@ export function MathTowerRoomSetupForm() {
             <span className="text-xs text-zinc-400">숫자만 입력, 제출 시 감점으로 적용됩니다</span>
           </label>
 
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-zinc-700">진행자 화면에 정답 표시</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAnswerVisibleToPresenter(true)}
+                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                  answerVisibleToPresenter
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                바로 보기
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnswerVisibleToPresenter(false)}
+                className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                  !answerVisibleToPresenter
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                숨기기
+              </button>
+            </div>
+            <span className="text-xs text-zinc-400">
+              {answerVisibleToPresenter
+                ? "새로고침으로 문제를 만들 때 정답 후보가 바로 보입니다"
+                : "새로고침으로 문제를 만들 때 정답 후보가 숨겨집니다 (라운드 확정 여부와는 무관합니다)"}
+            </span>
+          </div>
+
           <p className="rounded-md bg-zinc-50 px-3 py-2 text-xs text-zinc-500">
             수식의탑은 정답 조합이 소진되지 않아 같은 정답을 여러 명/팀이 각자 맞힐 수 있는
             게임입니다 — 다른 사람이 베껴 쓰는 걸 막기 위해, 진행자 화면과 참가자 화면
@@ -287,7 +334,9 @@ export function MathTowerRoomSetupForm() {
             {generating ? "생성 중..." : "새로고침"}
           </button>
 
-          {draftRound && <MathTowerBlockPreview round={draftRound} />}
+          {draftRound && (
+            <MathTowerBlockPreview round={draftRound} showAnswers={answerVisibleToPresenter} />
+          )}
         </div>
 
         {error && (

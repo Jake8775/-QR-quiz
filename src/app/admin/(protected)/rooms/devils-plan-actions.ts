@@ -66,7 +66,6 @@ export async function createDevilsPlanRoomAction(
     timeLimitSeconds,
     correctPoints,
     wrongPoints,
-    answerVisibleToPresenter,
     teamMode,
     groupCount,
     rounds,
@@ -84,7 +83,7 @@ export async function createDevilsPlanRoomAction(
     .select("id")
     .single();
   if (quizError || !quiz) {
-    return { success: false, error: "수학게임 퀴즈 생성에 실패했습니다" };
+    return { success: false, error: "두뇌게임 퀴즈 생성에 실패했습니다" };
   }
 
   const created = await createRoomAndRun(supabase, { ownerId: user.id, quizId: quiz.id, teamMode });
@@ -93,13 +92,19 @@ export async function createDevilsPlanRoomAction(
   }
   const { room, run, joinCode } = created;
 
+  // answer_visible_to_presenter is left at its DB default (true) and no
+  // longer meaningfully read anywhere -- the live in-game dashboard now
+  // unconditionally hides unsolved combos until ROUND_FINISHED (R: 라운드
+  // 진행 중엔 항상 숨김), matching math-tower's posture. The "진행자 화면에
+  // 정답 표시" checkbox with this same label now lives purely in
+  // DevilsPlanRoomSetupForm's own client state, controlling only its
+  // "새로고침" preview -- nothing to persist for that.
   const { error: settingsError } = await supabase.from("devils_plan_settings").insert({
     run_id: run.id,
     round_count: roundCount,
     time_limit_seconds: timeLimitSeconds,
     correct_points: correctPoints,
     wrong_points: -wrongPoints,
-    answer_visible_to_presenter: answerVisibleToPresenter,
   });
   if (settingsError) {
     return { success: false, error: "수식완성 설정 저장에 실패했습니다" };
@@ -169,7 +174,6 @@ export async function createDevilsPlanRoomAction(
       time_limit_seconds: timeLimitSeconds,
       correct_points: correctPoints,
       wrong_points: -wrongPoints,
-      answer_visible_to_presenter: answerVisibleToPresenter,
     });
   if (templateSettingsError) {
     return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
@@ -248,7 +252,7 @@ export async function reuseDevilsPlanRoomAction(
   const admin = createAdminClient();
   const { data: settingsTemplate } = await admin
     .from("devils_plan_settings_templates")
-    .select("round_count, time_limit_seconds, correct_points, wrong_points, answer_visible_to_presenter")
+    .select("round_count, time_limit_seconds, correct_points, wrong_points")
     .eq("quiz_id", quizId)
     .maybeSingle();
   const { data: roundTemplates } = await admin
@@ -276,7 +280,6 @@ export async function reuseDevilsPlanRoomAction(
     time_limit_seconds: settingsTemplate.time_limit_seconds,
     correct_points: settingsTemplate.correct_points,
     wrong_points: settingsTemplate.wrong_points,
-    answer_visible_to_presenter: settingsTemplate.answer_visible_to_presenter,
   });
   if (settingsError) {
     return { success: false, error: "수식완성 설정 저장에 실패했습니다" };

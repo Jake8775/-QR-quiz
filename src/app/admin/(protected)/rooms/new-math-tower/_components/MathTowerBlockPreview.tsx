@@ -4,11 +4,18 @@ import { displayOperator, formatDisplayExpression } from "@/lib/mathTowerGame/fo
 import type { GeneratedRound } from "@/lib/mathTowerGame/generateRound";
 
 // Presenter-only preview during room setup, same rationale as
-// DevilsPlanGridPreview -- the presenter is a trusted party confirming
-// what they're about to lock in, so answers are shown plainly. Unlike
-// the fixed 3x3 grid, blocks here are a variable-length pool (2*K+2
-// items) shown as a wrapping list rather than a square grid.
-export function MathTowerBlockPreview({ round }: { round: GeneratedRound }) {
+// DevilsPlanGridPreview -- showAnswers defaults to true but can be
+// turned off via the "진행자 화면에 정답 표시" checkbox in
+// MathTowerRoomSetupForm's SETTINGS step, purely a client-side render
+// decision. Unlike the fixed 3x3 grid, blocks here are a variable-length
+// pool (2*K+2 items) shown as a wrapping list rather than a square grid.
+export function MathTowerBlockPreview({
+  round,
+  showAnswers = true,
+}: {
+  round: GeneratedRound;
+  showAnswers?: boolean;
+}) {
   return (
     <div className="grid grid-cols-2 gap-6">
       <div>
@@ -34,13 +41,19 @@ export function MathTowerBlockPreview({ round }: { round: GeneratedRound }) {
         <p className="mb-1 text-sm font-medium text-zinc-500">
           정답 {round.answerCombinations.length}개
         </p>
-        <div className="flex flex-col gap-1">
-          {round.answerCombinations.map((combo, i) => (
-            <div key={i} className="rounded-md bg-zinc-50 px-3 py-2 text-base text-zinc-700">
-              {formatDisplayExpression(combo.displayExpression)} = {round.targetNumber}
-            </div>
-          ))}
-        </div>
+        {showAnswers ? (
+          <div className="flex flex-col gap-1">
+            {round.answerCombinations.map((combo, i) => (
+              <div key={i} className="rounded-md bg-zinc-50 px-3 py-2 text-base text-zinc-700">
+                {formatDisplayExpression(combo.displayExpression)} = {round.targetNumber}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm text-zinc-400">
+            정답이 숨겨져 있습니다
+          </p>
+        )}
       </div>
     </div>
   );

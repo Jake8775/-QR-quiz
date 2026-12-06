@@ -28,6 +28,11 @@ export function DevilsPlanRoomSetupForm() {
   const [timeLimitSeconds, setTimeLimitSeconds] = useState(10);
   const [correctPoints, setCorrectPoints] = useState(100);
   const [wrongPoints, setWrongPoints] = useState(50);
+  // Controls only the "새로고침" preview below (showAnswers on
+  // DevilsPlanGridPreview) -- purely client-side, never sent to
+  // createDevilsPlanRoomAction. The live in-game dashboard always hides
+  // unsolved combos until ROUND_FINISHED regardless of this (see
+  // devils-plan/status/route.ts).
   const [answerVisibleToPresenter, setAnswerVisibleToPresenter] = useState(true);
   const [teamMode, setTeamMode] = useState(false);
   const [groupCount, setGroupCount] = useState(4);
@@ -59,8 +64,14 @@ export function DevilsPlanRoomSetupForm() {
 
   function handleConfirmRound() {
     if (!draftRound) return;
-    if (confirmedRounds.length >= roundCount) return;
-    setConfirmedRounds((prev) => [...prev, draftRound]);
+    // The roundCount check must happen INSIDE the updater (against prev,
+    // not the outer confirmedRounds.length) -- a double-fired click (some
+    // browsers/trackpads can dispatch one physical click as two click
+    // events) would otherwise read the same stale length twice, pass the
+    // guard both times, and append draftRound twice in one go, silently
+    // completing all rounds from a single round's click (R: 라운드 확정을
+    // 한 번 눌렀는데 모든 라운드가 확정됨).
+    setConfirmedRounds((prev) => (prev.length >= roundCount ? prev : [...prev, draftRound]));
     setDraftRound(null);
   }
 
@@ -78,7 +89,6 @@ export function DevilsPlanRoomSetupForm() {
       timeLimitSeconds,
       correctPoints,
       wrongPoints,
-      answerVisibleToPresenter,
       teamMode,
       groupCount: teamMode ? groupCount : undefined,
       rounds: confirmedRounds,
@@ -206,8 +216,8 @@ export function DevilsPlanRoomSetupForm() {
             </div>
             <span className="text-xs text-zinc-400">
               {answerVisibleToPresenter
-                ? "진행 중에도 진행자 화면에 못 맞힌 정답이 바로 보입니다 (정답 후보 개수는 항상 공개됩니다)"
-                : "참가자가 포기하거나 라운드가 끝나야 진행자 화면에 못 맞힌 정답이 공개됩니다"}
+                ? "새로고침으로 문제를 만들 때 정답 후보가 바로 보입니다"
+                : "새로고침으로 문제를 만들 때 정답 후보가 숨겨집니다 (라운드 확정 여부와는 무관합니다)"}
             </span>
           </div>
         </div>
@@ -278,7 +288,9 @@ export function DevilsPlanRoomSetupForm() {
             {generating ? "생성 중..." : "새로고침"}
           </button>
 
-          {draftRound && <DevilsPlanGridPreview round={draftRound} />}
+          {draftRound && (
+            <DevilsPlanGridPreview round={draftRound} showAnswers={answerVisibleToPresenter} />
+          )}
         </div>
 
         {error && (

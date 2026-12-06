@@ -50,7 +50,16 @@ export const devilsPlanSetupSchema = z
       .int()
       .min(1, "1점 이상이어야 합니다")
       .max(10000, "10000점 이하여야 합니다"),
-    answerVisibleToPresenter: z.boolean(),
+    // answerVisibleToPresenter (진행자 화면에 정답 표시) used to gate the
+    // LIVE in-game dashboard's unsolved-combo visibility, but that's now
+    // unconditionally hidden until ROUND_FINISHED (R: 라운드 진행 중엔 항상
+    // 숨김, 라운드 끝나면 공개) -- same posture as math-tower, which never
+    // had this toggle at all. The checkbox with this same label now
+    // instead controls whether DevilsPlanRoomSetupForm's own "새로고침"
+    // preview shows its answer list, which is a pure client-side render
+    // decision (nothing to persist -- the presenter already has the
+    // round's full data in their own browser state at that point), so it
+    // is intentionally NOT part of this server-validated schema.
     // Team mode: participants join one of groupCount teams via the
     // same group+PIN flow TEAM/GROUP already use. The first-come-
     // first-served claim/attempt mechanic itself is unaffected -- only
