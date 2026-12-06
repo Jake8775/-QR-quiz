@@ -216,8 +216,8 @@ export function DevilsPlanRoomSetupForm() {
             </div>
             <span className="text-xs text-zinc-400">
               {answerVisibleToPresenter
-                ? "새로고침으로 문제를 만들 때 정답 후보가 바로 보입니다"
-                : "새로고침으로 문제를 만들 때 정답 후보가 숨겨집니다 (라운드 확정 여부와는 무관합니다)"}
+                ? "문제 생성 시 정답 후보가 바로 보입니다"
+                : "문제 생성 시 정답 후보가 숨겨집니다 (라운드 확정 여부와는 무관합니다)"}
             </span>
           </div>
         </div>
@@ -253,7 +253,7 @@ export function DevilsPlanRoomSetupForm() {
           라운드 {curRoundIndex + 1} / {roundCount} 준비
         </h1>
         <p className="mb-6 text-sm text-zinc-500">
-          새로고침을 눌러 문제를 생성하고, 괜찮으면 확정해주세요. 몇 번이든 다시 생성할 수 있습니다.
+          문제 생성을 눌러 문제를 만들고, 괜찮으면 확정해주세요. 몇 번이든 다시 생성할 수 있습니다.
         </p>
 
         {confirmedRounds.length > 0 && (
@@ -285,7 +285,7 @@ export function DevilsPlanRoomSetupForm() {
             disabled={generating}
             className="self-start rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50"
           >
-            {generating ? "생성 중..." : "새로고침"}
+            {generating ? "생성 중..." : "문제 생성"}
           </button>
 
           {draftRound && (
