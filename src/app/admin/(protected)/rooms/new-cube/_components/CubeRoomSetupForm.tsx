@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CubeGeneratedRound, CubeMode } from "@/lib/cubeGame/generateRound";
 import { cubeSetupSchema, type CubeSetupInput } from "@/lib/validation/cubeGame";
-import { generateCubeRoundAction, createCubeRoomAction } from "../../cube-actions";
+import {
+  generateCubeRoundAction,
+  recomputeCubeAnswerAction,
+  createCubeRoomAction,
+} from "../../cube-actions";
 import { TeamModeToggle } from "../../_components/TeamModeToggle";
 import { GroupCountField } from "../../_components/GroupCountField";
 import { CubeProjectionPreview } from "./CubeProjectionPreview";
@@ -62,6 +66,35 @@ export function CubeRoomSetupForm() {
         return;
       }
       setDraftRound({ ...result.round, mode: draftMode, cubeSize: draftCubeSize });
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  // Mode toggle (최대/최소) must keep the SAME cube and only re-derive
+  // correctAnswer -- previously this called setDraftRound(null), which
+  // discarded the whole shape and forced a brand-new random cube on the
+  // next "문제 생성" click (R: 최대/최소 바꾸면 큐브가 사라지는 버그). If
+  // there's no draft yet, there's nothing to recompute -- just flip the
+  // mode for the next generation.
+  async function handleModeChange(mode: CubeMode) {
+    setDraftMode(mode);
+    if (!draftRound) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const result = await recomputeCubeAnswerAction(
+        draftRound.frontView,
+        draftRound.sideView,
+        draftRound.topView,
+        draftRound.cubeSize,
+        mode,
+      );
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+      setDraftRound({ ...draftRound, mode, correctAnswer: result.correctAnswer });
     } finally {
       setGenerating(false);
     }
@@ -299,10 +332,7 @@ export function CubeRoomSetupForm() {
                 type="radio"
                 name="mode"
                 checked={draftMode === "MAX"}
-                onChange={() => {
-                  setDraftMode("MAX");
-                  setDraftRound(null);
-                }}
+                onChange={() => handleModeChange("MAX")}
               />
               최대 개수
             </label>
@@ -311,10 +341,7 @@ export function CubeRoomSetupForm() {
                 type="radio"
                 name="mode"
                 checked={draftMode === "MIN"}
-                onChange={() => {
-                  setDraftMode("MIN");
-                  setDraftRound(null);
-                }}
+                onChange={() => handleModeChange("MIN")}
               />
               최소 개수
             </label>

@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generateValidRound, type CubeGeneratedRound, type CubeMode } from "@/lib/cubeGame/generateRound";
+import {
+  generateValidRound,
+  recomputeAnswerForMode,
+  type CubeGeneratedRound,
+  type CubeMode,
+} from "@/lib/cubeGame/generateRound";
 import { cubeSetupSchema, type CubeSetupInput } from "@/lib/validation/cubeGame";
 import { createConfirmedGroups } from "@/lib/groupMode/createConfirmedGroups";
 import { createRoomAndRun, type ActionResult } from "./room-creation";
@@ -34,6 +39,33 @@ export async function generateCubeRoundAction(
   } catch {
     return { success: false, error: "문제 생성에 실패했습니다. 다시 시도해주세요" };
   }
+}
+
+// Mode-only toggle on an already-generated round (R: 최대/최소 체크박스를
+// 바꾸면 큐브는 그대로고 정답만 바뀌어야 함) -- re-derives correctAnswer
+// for the SAME frontView/sideView/topView rather than re-rolling a new
+// cube via generateCubeRoundAction. Pure computation, no DB writes.
+export async function recomputeCubeAnswerAction(
+  frontView: number[][],
+  sideView: number[][],
+  topView: number[][],
+  cubeSize: number,
+  mode: CubeMode,
+): Promise<{ success: true; correctAnswer: number } | { success: false; error: string }> {
+  const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) {
+    return { success: false, error: "로그인이 필요합니다" };
+  }
+  if (!Number.isInteger(cubeSize) || cubeSize < 2 || cubeSize > 5) {
+    return { success: false, error: "큐브 크기가 올바르지 않습니다" };
+  }
+  if (mode !== "MAX" && mode !== "MIN") {
+    return { success: false, error: "모드가 올바르지 않습니다" };
+  }
+
+  const correctAnswer = recomputeAnswerForMode(frontView, sideView, topView, cubeSize, mode);
+  return { success: true, correctAnswer };
 }
 
 // Final commit: quiz+room+run created together with the mode's own

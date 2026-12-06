@@ -281,3 +281,20 @@ export function generateValidRound(n: number, mode: CubeMode): CubeGeneratedRoun
   }
   throw new Error("문제 생성에 실패했습니다. 다시 시도해주세요");
 }
+
+// Re-derives correctAnswer for the SAME front/side/top shadows under a
+// different mode, without re-rolling the cube itself (R: 최대/최소
+// 체크박스를 바꾸면 큐브는 그대로고 정답만 바뀌어야 함 -- 바꾸면 매번 새
+// 큐브가 뽑히는 버그였음). maxLayout only needs to be recomputed when
+// switching TO "MIN" (computeMinCount's own input); MAX just reads
+// computeMaxCount's count directly, same as generateValidRound above.
+export function recomputeAnswerForMode(
+  frontView: Grid,
+  sideView: Grid,
+  topView: Grid,
+  n: number,
+  mode: CubeMode,
+): number {
+  const { maxCount, maxLayout } = computeMaxCount(frontView, sideView, topView, n);
+  return mode === "MAX" ? maxCount : computeMinCount(maxLayout, n);
+}
