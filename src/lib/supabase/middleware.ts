@@ -26,8 +26,17 @@ export async function updateSession(request: NextRequest) {
   );
 
   // Refreshes the session token if it's expired. Required for Server
-  // Components, which can't write cookies themselves.
-  await supabase.auth.getUser();
+  // Components, which can't write cookies themselves. This runs on nearly
+  // every request (the proxy matcher excludes only static assets), so a
+  // transient failure here (e.g. a momentary network hiccup to Supabase's
+  // auth endpoint on the free plan) must not crash the whole request --
+  // (protected)/layout.tsx re-checks auth itself and redirects, so letting
+  // this request through unrefreshed is safe; it's never a bypass.
+  try {
+    await supabase.auth.getUser();
+  } catch {
+    return supabaseResponse;
+  }
 
   return supabaseResponse;
 }
