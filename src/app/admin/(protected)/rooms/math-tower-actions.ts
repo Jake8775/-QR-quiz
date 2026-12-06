@@ -88,7 +88,7 @@ export async function createMathTowerRoomAction(
     .select("id")
     .single();
   if (quizError || !quiz) {
-    return { success: false, error: "수학게임 퀴즈 생성에 실패했습니다" };
+    return { success: false, error: "두뇌게임 퀴즈 생성에 실패했습니다" };
   }
 
   const created = await createRoomAndRun(supabase, { ownerId: user.id, quizId: quiz.id, teamMode });
