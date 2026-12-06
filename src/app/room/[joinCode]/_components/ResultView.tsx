@@ -2,6 +2,7 @@
 
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { AuthoringGroupBanner } from "./AuthoringGroupBanner";
+import { formatAuthoringLabel } from "@/lib/groupMode/slotDraft";
 
 type LeaderboardRow = {
   participantId: string;
@@ -72,8 +73,7 @@ export function ResultView({
 
             {nextAuthoringGroup && (
               <p className="mt-2 text-center text-lg font-medium text-zinc-600">
-                다음: {nextAuthoringGroup.name} 출제 -{" "}
-                {nextAuthoringGroup.members.join(", ")}
+                다음: {formatAuthoringLabel(nextAuthoringGroup)} 출제
               </p>
             )}
           </>

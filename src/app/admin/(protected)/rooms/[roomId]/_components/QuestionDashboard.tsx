@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formatAuthoringLabel } from "@/lib/groupMode/slotDraft";
 
 function computeRemaining(closesAt: string): number {
   return Math.max(0, (new Date(closesAt).getTime() - Date.now()) / 1000);
@@ -130,7 +131,7 @@ export function QuestionDashboard({
         </p>
         {authoringGroup && (
           <p className="text-lg font-medium text-zinc-600">
-            출제: {authoringGroup.name} - {authoringGroup.members.join(", ")}
+            출제: {formatAuthoringLabel(authoringGroup)}
           </p>
         )}
         <h2

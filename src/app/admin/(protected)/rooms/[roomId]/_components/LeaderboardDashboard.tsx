@@ -2,6 +2,7 @@
 
 import { RankingList } from "./RankingList";
 import { GroupRankingList } from "./GroupRankingList";
+import { formatAuthoringLabel } from "@/lib/groupMode/slotDraft";
 
 type LeaderboardRow = {
   participantId: string;
@@ -55,8 +56,7 @@ export function LeaderboardDashboard({
       </h2>
       {nextAuthoringGroup && (
         <p className="mb-4 text-lg font-medium text-zinc-600">
-          다음: {nextAuthoringGroup.name} 출제 -{" "}
-          {nextAuthoringGroup.members.join(", ")}
+          다음: {formatAuthoringLabel(nextAuthoringGroup)} 출제
         </p>
       )}
 

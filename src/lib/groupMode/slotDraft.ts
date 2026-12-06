@@ -12,6 +12,20 @@ export function memberNicknames(
   return (snapshot ?? []).map((m) => m.nickname);
 }
 
+// Shared by the presenter's QuestionDashboard/LeaderboardDashboard and
+// the participant's AuthoringGroupBanner for the "출제: {name} - {members}"
+// line. SOLO mode names each 1-person "group" after the participant's
+// own nickname at join time (room/[joinCode]/actions.ts: name: nickname),
+// so without this, that case rendered "출제: 아빠 - 아빠" (R: 닉네임이
+// 아빠라면 아빠 - 아빠 이런식으로 이중으로 보여주는 버그). GROUP mode's
+// names ("1조" 등) are picked independently at room-creation time, so this
+// only ever collapses the SOLO case -- a GROUP team of several members
+// never matches this condition.
+export function formatAuthoringLabel(group: { name: string; members: string[] }): string {
+  const isSameAsSoleName = group.members.length === 1 && group.members[0] === group.name;
+  return isSameAsSoleName ? group.members[0] : `${group.name} - ${group.members.join(", ")}`;
+}
+
 // A group_question_slots row has no time limit or max/min points (those
 // are set once, run-wide, in group_mode_settings/solo_mode_settings) and
 // no slot-reordering concept, but its content shape (question text +

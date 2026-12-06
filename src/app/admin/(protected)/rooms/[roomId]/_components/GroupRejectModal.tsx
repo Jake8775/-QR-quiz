@@ -7,11 +7,15 @@ export function GroupRejectModal({
   onConfirm,
   onClose,
   submitting,
+  hideGroupMechanics = false,
 }: {
   groupName: string;
   onConfirm: (groupComment: string) => void;
   onClose: () => void;
   submitting: boolean;
+  // SOLO mode (R: 개인전에서는 조 개념/텍스트가 없어야 함) -- same flag
+  // GroupModeLobbyDashboard already threads through for this reason.
+  hideGroupMechanics?: boolean;
 }) {
   const [comment, setComment] = useState("");
 
@@ -22,7 +26,9 @@ export function GroupRejectModal({
           {groupName} 반려
         </h2>
         <label className="flex flex-col gap-1">
-          <span className="text-sm text-zinc-700">조 전체 코멘트 (필수)</span>
+          <span className="text-sm text-zinc-700">
+            {hideGroupMechanics ? "코멘트 (필수)" : "조 전체 코멘트 (필수)"}
+          </span>
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}

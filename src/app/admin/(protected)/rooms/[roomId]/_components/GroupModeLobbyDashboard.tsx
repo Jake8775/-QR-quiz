@@ -269,15 +269,32 @@ export function GroupModeLobbyDashboard({
               )}
 
               <div className="text-base text-zinc-500">
-                <span>
-                  조원 {group.members.length}명 (
-                  {group.members.filter((m) => m.online).length}명 접속중)
-                </span>
+                {/* SOLO (hideGroupMechanics) always has exactly 1 member,
+                    so "조원 1명 (1명 접속중)" is meaningless noise that
+                    leaks the "조" concept into a mode with no teams at
+                    all (R: 개인전에서는 조 개념/텍스트가 없어야 함) -- just
+                    show that one participant's online status instead. */}
+                {!hideGroupMechanics && (
+                  <span>
+                    조원 {group.members.length}명 (
+                    {group.members.filter((m) => m.online).length}명 접속중)
+                  </span>
+                )}
                 {group.members.length > 0 && (
                   <ul className="mt-1 flex flex-col gap-0.5">
                     {group.members.map((m) => (
                       <li key={m.id} className="flex items-center justify-between gap-2">
-                        <span>{m.nickname}</span>
+                        <span>
+                          {m.nickname}
+                          {hideGroupMechanics && (
+                            <span
+                              className={`ml-2 inline-block h-2 w-2 rounded-full ${
+                                m.online ? "bg-green-500" : "bg-zinc-300"
+                              }`}
+                              aria-label={m.online ? "접속중" : "접속 끊김"}
+                            />
+                          )}
+                        </span>
                         {!hideGroupMechanics && groups.length > 1 && (
                           <button
                             type="button"
@@ -399,7 +416,7 @@ export function GroupModeLobbyDashboard({
                     onClick={() => handleDeleteGroup(group)}
                     className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
                   >
-                    빈 조 삭제
+                    {hideGroupMechanics ? "삭제" : "빈 조 삭제"}
                   </button>
                 )}
               </div>
@@ -421,12 +438,15 @@ export function GroupModeLobbyDashboard({
         </button>
         {insufficientGroups && (
           <p className="text-sm text-red-500">
-            참가자가 있는 조가 2개 이상이어야 게임을 시작할 수 있습니다
+            {hideGroupMechanics
+              ? "참가자가 2명 이상이어야 게임을 시작할 수 있습니다"
+              : "참가자가 있는 조가 2개 이상이어야 게임을 시작할 수 있습니다"}
           </p>
         )}
         {!allConfirmed && !insufficientGroups && unconfirmedGroups.length > 0 && (
           <p className="text-sm text-zinc-400">
-            아직 확정되지 않은 조: {unconfirmedGroups.map((g) => g.name).join(", ")}
+            {hideGroupMechanics ? "아직 확정되지 않은 참가자: " : "아직 확정되지 않은 조: "}
+            {unconfirmedGroups.map((g) => g.name).join(", ")}
           </p>
         )}
       </div>
@@ -440,6 +460,7 @@ export function GroupModeLobbyDashboard({
             await callGroupAction(rejectTarget.id, "reject", { groupComment });
             setRejectTarget(null);
           }}
+          hideGroupMechanics={hideGroupMechanics}
         />
       )}
 
