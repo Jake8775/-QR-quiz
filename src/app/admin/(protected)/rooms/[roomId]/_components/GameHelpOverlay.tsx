@@ -53,15 +53,15 @@ export function GameHelpOverlay({
         <GameHelpToggleButton open onToggle={onClose} />
       </div>
 
-      <div className="grid flex-1 grid-cols-1 gap-10 lg:grid-cols-[3fr_2fr]">
+      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-10 lg:grid-cols-2">
         <div>
-          <p className="mb-3 text-base font-medium text-zinc-500">예시 문제</p>
+          <p className="mb-3 text-lg font-medium text-zinc-500">예시 문제</p>
           {exampleNode}
         </div>
 
         <div>
-          <p className="mb-3 text-base font-medium text-zinc-500">푸는 법</p>
-          <div className="whitespace-pre-line text-lg leading-relaxed text-zinc-800">
+          <p className="mb-3 text-lg font-medium text-zinc-500">푸는 법</p>
+          <div className="whitespace-pre-line text-xl leading-relaxed text-zinc-800">
             {howToSolveText}
           </div>
         </div>

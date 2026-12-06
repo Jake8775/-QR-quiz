@@ -31,9 +31,14 @@ export function DevilsPlanGridPreview({
               key={index}
               className="flex aspect-square w-full items-center justify-center rounded-lg border-2 border-zinc-300 bg-white text-2xl font-bold text-zinc-900"
             >
-              {index !== 0 && (
-                <span className="text-zinc-500">{displayOperator(term.operator)}</span>
-              )}
+              {/* Every cell keeps its own operator here -- which cell
+                  ends up "leading" (operator dropped) depends on which
+                  one the PARTICIPANT clicks first, not on array index 0.
+                  Hiding term[0]'s operator unconditionally was wrong:
+                  it implied cell 0 permanently has no operator, which
+                  isn't true (R: 좌측위가 10인데 +10이 맞는거아냐? 기호없이
+                  숫자 생성 안되잖아). */}
+              <span className="text-zinc-500">{displayOperator(term.operator)}</span>
               {term.number}
             </div>
           ))}
@@ -45,22 +50,22 @@ export function DevilsPlanGridPreview({
       </div>
 
       <div>
-        <p className="mb-1 text-sm font-medium text-zinc-500">
+        <p className="mb-2 text-lg font-medium text-zinc-600">
           정답 {round.answerCombinations.length}개
         </p>
         {showAnswers ? (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1.5">
             {round.answerCombinations.map((combo, i) => (
               <div
                 key={i}
-                className="rounded-md bg-zinc-50 px-3 py-2 text-base text-zinc-700"
+                className="rounded-md bg-zinc-50 px-3 py-2 text-lg text-zinc-700"
               >
                 {formatDisplayExpression(combo.displayExpression)} = {round.targetNumber}
               </div>
             ))}
           </div>
         ) : (
-          <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm text-zinc-400">
+          <p className="rounded-md bg-zinc-50 px-3 py-2 text-base text-zinc-400">
             정답이 숨겨져 있습니다
           </p>
         )}

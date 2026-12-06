@@ -18,11 +18,11 @@ const EXAMPLE_ROWS: BaseballGuessRow[] = [
 export function BaseballHelpExample() {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-zinc-500">
+      <p className="text-lg text-zinc-600">
         데모용 정답: <span className="font-bold text-zinc-900">4-9-2</span> (실제 게임에서는
         &quot;랜덤&quot; 모드일 경우 진행자도 정답을 볼 수 없습니다)
       </p>
-      <BaseballHistoryTable rows={EXAMPLE_ROWS} />
+      <BaseballHistoryTable rows={EXAMPLE_ROWS} allowMultiColumn />
     </div>
   );
 }
