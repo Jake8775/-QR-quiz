@@ -213,9 +213,26 @@ export function LobbyClient({
           <p className="mb-4 text-center text-sm text-red-600">{actionError}</p>
         )}
 
-        <div className="mx-auto mb-6 flex flex-col items-center gap-2">
-          <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
-          <JoinQr joinUrl={joinUrl} />
+        {/* QR+title left, big "참가자 N명" right -- same position/size as
+            the NORMAL individual-mode branch below (R: 참가자출제전도
+            참가자 현재 몇명 들어왔는지 크게 보여줬으면 좋겠어, QR코드
+            오른쪽에 동일한 위치와 크기로). Only the count+label sits in
+            this 2-column header; the group-card roster (with its own
+            "게임 시작" button) stays below, full-width, same as before --
+            putting the roster inside a short scroll box here would also
+            scroll its start button out of view, unlike the individual
+            branch's plain nickname cards which have no button to lose. */}
+        <div className="mb-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="flex flex-col items-center justify-center gap-4">
+            <p className="text-lg text-zinc-500">{quizTitle}</p>
+            <JoinQr joinUrl={joinUrl} />
+          </div>
+
+          <div className="flex flex-col items-center justify-center gap-4">
+            <h2 className="text-2xl font-semibold text-zinc-900 sm:text-3xl">
+              참가자 {data.count}명
+            </h2>
+          </div>
         </div>
 
         {!groupsData ? (

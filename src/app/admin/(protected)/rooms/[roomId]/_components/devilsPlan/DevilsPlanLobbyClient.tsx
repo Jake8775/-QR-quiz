@@ -198,12 +198,25 @@ export function DevilsPlanLobbyClient({
           <p className="mb-4 text-center text-sm text-red-600">{actionError}</p>
         )}
 
-        <div className="mx-auto mb-6 flex flex-col items-center gap-2">
-          <div className="flex items-center gap-3">
-            <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
-            <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
+        {/* QR+title left, big "참가자 N명" right -- same position/size as
+            the individual-mode branch below (R: 참가자출제전도 참가자 현재
+            몇명 들어왔는지 크게 보여줬으면 좋겠어, QR코드 오른쪽에 동일한
+            위치와 크기로). The group-card roster (with its own "게임
+            시작" button) stays below, full-width. */}
+        <div className="mb-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="flex flex-col items-center justify-center gap-4">
+            <div className="flex items-center gap-3">
+              <p className="text-lg text-zinc-500">{quizTitle}</p>
+              <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
+            </div>
+            <JoinQr joinUrl={joinUrl} />
           </div>
-          <JoinQr joinUrl={joinUrl} />
+
+          <div className="flex flex-col items-center justify-center gap-4">
+            <h2 className="text-2xl font-semibold text-zinc-900 sm:text-3xl">
+              참가자 {data.participants.length}명
+            </h2>
+          </div>
         </div>
 
         {!groupsData ? (
