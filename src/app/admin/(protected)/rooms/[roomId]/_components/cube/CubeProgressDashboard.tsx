@@ -71,10 +71,19 @@ export function CubeProgressDashboard({
 
       <div className="grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-2">
         <div className="flex flex-col items-center gap-6 rounded-xl border border-zinc-200 bg-white px-6 py-6">
-          <div className="flex flex-wrap justify-center gap-6">
-            <ProjectionGrid label="앞에서 본 모습" grid={frontView} />
-            <ProjectionGrid label="옆에서 본 모습" grid={sideView} />
-            <ProjectionGrid label="위에서 본 모습" grid={topView} hasHeightAxis={false} />
+          {/* Explicitly flex-nowrap, with a smaller sizeRem than the
+              default (3rem/cell) -- at n=5 (max cube size) the three
+              grids plus gaps overflowed this column's width under
+              flex-wrap, which silently wrapped "위에서 본 모습" onto its
+              own row instead of staying side-by-side with the other two
+              (R: 앞,옆,위에서 본 큐브 정보가 하나의 행에 있게 해줘, 간격은
+              띄우고). overflow-x-auto is a last-resort safety net, not
+              the primary fix -- the smaller size is what actually keeps
+              all three on one row at every cube size 2-5. */}
+          <div className="flex flex-nowrap justify-center gap-6 overflow-x-auto">
+            <ProjectionGrid label="앞에서 본 모습" grid={frontView} sizeRem={2} />
+            <ProjectionGrid label="옆에서 본 모습" grid={sideView} sizeRem={2} />
+            <ProjectionGrid label="위에서 본 모습" grid={topView} hasHeightAxis={false} sizeRem={2} />
           </div>
 
           <p className="text-xl font-semibold text-zinc-900">
