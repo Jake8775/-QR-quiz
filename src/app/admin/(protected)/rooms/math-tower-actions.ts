@@ -120,31 +120,39 @@ export async function createMathTowerRoomAction(
   // simplicity, matching devils-plan's pattern.
   const admin = createAdminClient();
 
-  for (let roundIndex = 0; roundIndex < rounds.length; roundIndex++) {
-    const round = rounds[roundIndex];
-
-    const { error: roundError } = await admin.from("math_tower_rounds").insert({
+  // Batched into 2 multi-row inserts instead of looping 2 awaited
+  // inserts per round -- on Vercel's free (Hobby) plan, a serverless
+  // function response is capped at 10s, and a round-count loop of N
+  // sequential round-trips to Supabase can blow past that under any
+  // network hiccup, surfacing to the presenter as a browser-level "이
+  // 페이지가 로드되지 않았습니다" error (the function got killed mid-
+  // response, not a normal error the client code could catch). Fixed
+  // across all 4 brain games' create/reuse actions.
+  const { error: roundsError } = await admin.from("math_tower_rounds").insert(
+    rounds.map((round, roundIndex) => ({
       run_id: run.id,
       round_index: roundIndex,
       layer_count: round.layerCount,
       blocks: round.blocks,
       target_number: round.targetNumber,
-    });
-    if (roundError) {
-      return { success: false, error: "라운드 저장에 실패했습니다" };
-    }
+    })),
+  );
+  if (roundsError) {
+    return { success: false, error: "라운드 저장에 실패했습니다" };
+  }
 
-    const { error: answersError } = await admin.from("math_tower_round_answers").insert(
+  const { error: answersError } = await admin.from("math_tower_round_answers").insert(
+    rounds.flatMap((round, roundIndex) =>
       round.answerCombinations.map((combo) => ({
         run_id: run.id,
         round_index: roundIndex,
         display_expression: combo.displayExpression,
         block_index_options: combo.blockIndexOptions,
       })),
-    );
-    if (answersError) {
-      return { success: false, error: "정답 조합 저장에 실패했습니다" };
-    }
+    ),
+  );
+  if (answersError) {
+    return { success: false, error: "정답 조합 저장에 실패했습니다" };
   }
 
   // round_opened_at is set to "now" here as a placeholder -- it gets
@@ -175,31 +183,30 @@ export async function createMathTowerRoomAction(
   if (templateSettingsError) {
     return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
   }
-  for (let roundIndex = 0; roundIndex < rounds.length; roundIndex++) {
-    const round = rounds[roundIndex];
-    const { error: templateRoundError } = await admin.from("math_tower_round_templates").insert({
+  const { error: templateRoundsError } = await admin.from("math_tower_round_templates").insert(
+    rounds.map((round, roundIndex) => ({
       quiz_id: quiz.id,
       round_index: roundIndex,
       layer_count: round.layerCount,
       blocks: round.blocks,
       target_number: round.targetNumber,
-    });
-    if (templateRoundError) {
-      return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
-    }
-    const { error: templateAnswersError } = await admin
-      .from("math_tower_round_answer_templates")
-      .insert(
-        round.answerCombinations.map((combo) => ({
-          quiz_id: quiz.id,
-          round_index: roundIndex,
-          display_expression: combo.displayExpression,
-          block_index_options: combo.blockIndexOptions,
-        })),
-      );
-    if (templateAnswersError) {
-      return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
-    }
+    })),
+  );
+  if (templateRoundsError) {
+    return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
+  }
+  const { error: templateAnswersError } = await admin.from("math_tower_round_answer_templates").insert(
+    rounds.flatMap((round, roundIndex) =>
+      round.answerCombinations.map((combo) => ({
+        quiz_id: quiz.id,
+        round_index: roundIndex,
+        display_expression: combo.displayExpression,
+        block_index_options: combo.blockIndexOptions,
+      })),
+    ),
+  );
+  if (templateAnswersError) {
+    return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
   }
 
   // Team mode: teams are created CONFIRMED up front, same posture as
@@ -282,17 +289,17 @@ export async function reuseMathTowerRoomAction(
     return { success: false, error: "수식의탑 설정 저장에 실패했습니다" };
   }
 
-  for (const round of roundTemplates) {
-    const { error: roundError } = await admin.from("math_tower_rounds").insert({
+  const { error: roundsError } = await admin.from("math_tower_rounds").insert(
+    roundTemplates.map((round) => ({
       run_id: run.id,
       round_index: round.round_index,
       layer_count: round.layer_count,
       blocks: round.blocks,
       target_number: round.target_number,
-    });
-    if (roundError) {
-      return { success: false, error: "라운드 저장에 실패했습니다" };
-    }
+    })),
+  );
+  if (roundsError) {
+    return { success: false, error: "라운드 저장에 실패했습니다" };
   }
   const { error: answersError } = await admin.from("math_tower_round_answers").insert(
     answerTemplates.map((answer) => ({

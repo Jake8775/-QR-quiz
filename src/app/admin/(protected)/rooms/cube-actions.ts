@@ -118,29 +118,37 @@ export async function createCubeRoomAction(
   // owner-insert policy on it, matching devils_plan_rounds' precedent.
   const admin = createAdminClient();
 
-  for (let roundIndex = 0; roundIndex < rounds.length; roundIndex++) {
-    const round = rounds[roundIndex];
-
-    const { error: roundError } = await admin.from("cube_rounds").insert({
+  // Batched into 2 multi-row inserts instead of looping 2 awaited
+  // inserts per round -- on Vercel's free (Hobby) plan, a serverless
+  // function response is capped at 10s, and a round-count loop of N
+  // sequential round-trips to Supabase can blow past that under any
+  // network hiccup, surfacing to the presenter as a browser-level "이
+  // 페이지가 로드되지 않았습니다" error (the function got killed mid-
+  // response, not a normal error the client code could catch). Fixed
+  // across all 4 brain games' create/reuse actions.
+  const { error: roundsError } = await admin.from("cube_rounds").insert(
+    rounds.map((round, roundIndex) => ({
       run_id: run.id,
       round_index: roundIndex,
       mode: round.mode,
       front_view: round.frontView,
       side_view: round.sideView,
       top_view: round.topView,
-    });
-    if (roundError) {
-      return { success: false, error: "라운드 저장에 실패했습니다" };
-    }
+    })),
+  );
+  if (roundsError) {
+    return { success: false, error: "라운드 저장에 실패했습니다" };
+  }
 
-    const { error: secretError } = await admin.from("cube_round_secrets").insert({
+  const { error: secretsError } = await admin.from("cube_round_secrets").insert(
+    rounds.map((round, roundIndex) => ({
       run_id: run.id,
       round_index: roundIndex,
       correct_answer: round.correctAnswer,
-    });
-    if (secretError) {
-      return { success: false, error: "정답 저장에 실패했습니다" };
-    }
+    })),
+  );
+  if (secretsError) {
+    return { success: false, error: "정답 저장에 실패했습니다" };
   }
 
   const { error: stateError } = await admin.from("cube_game_state").insert({
@@ -165,27 +173,28 @@ export async function createCubeRoomAction(
   if (templateSettingsError) {
     return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
   }
-  for (let roundIndex = 0; roundIndex < rounds.length; roundIndex++) {
-    const round = rounds[roundIndex];
-    const { error: templateRoundError } = await admin.from("cube_round_templates").insert({
+  const { error: templateRoundsError } = await admin.from("cube_round_templates").insert(
+    rounds.map((round, roundIndex) => ({
       quiz_id: quiz.id,
       round_index: roundIndex,
       mode: round.mode,
       front_view: round.frontView,
       side_view: round.sideView,
       top_view: round.topView,
-    });
-    if (templateRoundError) {
-      return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
-    }
-    const { error: templateSecretError } = await admin.from("cube_round_secret_templates").insert({
+    })),
+  );
+  if (templateRoundsError) {
+    return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
+  }
+  const { error: templateSecretsError } = await admin.from("cube_round_secret_templates").insert(
+    rounds.map((round, roundIndex) => ({
       quiz_id: quiz.id,
       round_index: roundIndex,
       correct_answer: round.correctAnswer,
-    });
-    if (templateSecretError) {
-      return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
-    }
+    })),
+  );
+  if (templateSecretsError) {
+    return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
   }
 
   // Team mode: teams are created CONFIRMED up front, same posture as
@@ -271,26 +280,28 @@ export async function reuseCubeRoomAction(
     return { success: false, error: "큐브게임 설정 저장에 실패했습니다" };
   }
 
-  for (const round of roundTemplates) {
-    const { error: roundError } = await admin.from("cube_rounds").insert({
+  const { error: roundsError } = await admin.from("cube_rounds").insert(
+    roundTemplates.map((round) => ({
       run_id: run.id,
       round_index: round.round_index,
       mode: round.mode,
       front_view: round.front_view,
       side_view: round.side_view,
       top_view: round.top_view,
-    });
-    if (roundError) {
-      return { success: false, error: "라운드 저장에 실패했습니다" };
-    }
-    const { error: secretError } = await admin.from("cube_round_secrets").insert({
+    })),
+  );
+  if (roundsError) {
+    return { success: false, error: "라운드 저장에 실패했습니다" };
+  }
+  const { error: secretsError } = await admin.from("cube_round_secrets").insert(
+    roundTemplates.map((round) => ({
       run_id: run.id,
       round_index: round.round_index,
       correct_answer: secretByRoundIndex.get(round.round_index)!,
-    });
-    if (secretError) {
-      return { success: false, error: "정답 저장에 실패했습니다" };
-    }
+    })),
+  );
+  if (secretsError) {
+    return { success: false, error: "정답 저장에 실패했습니다" };
   }
 
   const { error: stateError } = await admin.from("cube_game_state").insert({
