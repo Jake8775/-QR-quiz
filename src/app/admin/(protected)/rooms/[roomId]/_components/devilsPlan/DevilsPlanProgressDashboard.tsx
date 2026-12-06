@@ -43,7 +43,7 @@ export function DevilsPlanProgressDashboard({
     cellIndexOptions: number[][];
     foundByNickname: string | null;
   }[];
-  unsolvedCombos: { displayExpression: string }[];
+  unsolvedCombos: { displayExpression: string; cellIndexOptions: number[][] }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings: Standing[];
   onForceNextRound: () => void;
@@ -56,6 +56,13 @@ export function DevilsPlanProgressDashboard({
   }
 
   const revealedCellSets = revealedCombos.flatMap((c) => c.cellIndexOptions);
+  // unsolvedCombos stays [] until ROUND_FINISHED (route-level security
+  // posture, unchanged) -- so this is always [] mid-round and only
+  // non-empty once the grid is safe to annotate (R: 못 맞힌 정답도 3x3에
+  // 표시). A cell can appear in both sets when it's shared by a solved
+  // combo and a different, still-unsolved combo -- DevilsPlanLiveGrid
+  // resolves that overlap by letting "맞힌 정답" (green) win.
+  const unsolvedCellSets = unsolvedCombos.flatMap((c) => c.cellIndexOptions);
   const isLastRound = currentRoundIndex + 1 >= roundCount;
   // Round is over (naturally or by a presenter skip) but hasn't
   // actually moved to the next round_index yet -- the presenter must
@@ -71,7 +78,11 @@ export function DevilsPlanProgressDashboard({
         </p>
         <p className="text-3xl font-bold text-zinc-900">목표: {targetNumber}</p>
 
-        <DevilsPlanLiveGrid terms={terms} revealedCellSets={revealedCellSets} />
+        <DevilsPlanLiveGrid
+          terms={terms}
+          revealedCellSets={revealedCellSets}
+          unsolvedCellSets={unsolvedCellSets}
+        />
 
         <p className="text-xl font-semibold text-zinc-900">
           {roundStatus === "CLAIMED"
@@ -88,7 +99,7 @@ export function DevilsPlanProgressDashboard({
             </p>
             <div className="flex flex-col gap-1">
               {unsolvedCombos.map((combo, i) => (
-                <p key={i} className="text-base font-semibold text-blue-700">
+                <p key={i} className="text-base font-bold text-blue-700">
                   {formatDisplayExpression(combo.displayExpression)} = {targetNumber}
                 </p>
               ))}
@@ -162,12 +173,6 @@ export function DevilsPlanProgressDashboard({
         <p className="text-base text-zinc-500">
           정답 {totalAnswerCount}개 중 {totalAnswerCount - remainingAnswerCount}개 발견
         </p>
-        {!roundOver && (
-          <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
-            못 맞힌 정답은 비공개입니다 — 참가자가 모두 맞히거나 라운드가 끝나야 공개됩니다
-          </p>
-        )}
-
         <div>
           <p className="mb-2 text-base font-medium text-zinc-500">맞힌 정답</p>
           <DevilsPlanRevealedAnswersList

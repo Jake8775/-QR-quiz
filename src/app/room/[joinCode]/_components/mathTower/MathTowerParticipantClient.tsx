@@ -33,6 +33,7 @@ type MathTowerStateResponse = {
   totalAnswerCount: number;
   mySolvedCount: number;
   mySolvedCombos: { displayExpression: string }[];
+  allSolved: boolean;
   allCombos: { displayExpression: string }[];
   attemptHistory: MathTowerAttemptRow[];
   standings?: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
@@ -215,6 +216,7 @@ export function MathTowerParticipantClient({
             roundStatus={data.roundStatus}
             layerCount={data.layerCount}
             blocks={data.blocks}
+            allSolved={data.allSolved}
             onSubmit={handleSubmit}
             submitting={submitting}
             error={actionError}

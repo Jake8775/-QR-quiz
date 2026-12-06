@@ -8,6 +8,8 @@ import {
   fetchRoundProgressRows,
   participantSolvedCombos,
   teamSolvedCombos,
+  haveAllParticipantsFinished,
+  haveAllTeamsFinished,
 } from "@/lib/mathTowerGame/progress";
 
 const PARTICIPANT_COOKIE = "qz_participant";
@@ -82,7 +84,7 @@ export async function GET(
 
   const { data: roundAnswers } = await admin
     .from("math_tower_round_answers")
-    .select("id, display_expression")
+    .select("id, display_expression, block_index_options")
     .eq("run_id", runId)
     .eq("round_index", currentRoundIndex);
 
@@ -100,13 +102,31 @@ export async function GET(
     ? teamSolvedCombos(progressRows, participant.group_id!, displayExpressionByAnswerId)
     : participantSolvedCombos(progressRows, participant.id, displayExpressionByAnswerId);
 
+  // allSolved: has this participant (or, in team mode, their team) found
+  // every one of this round's totalAnswerCount combos -- reuses the same
+  // haveAllParticipantsFinished/haveAllTeamsFinished helpers the submit
+  // route's end-condition(B) check and its own guard already use, just
+  // scoped to this one viewer's key (R: 다 맞춘 참가자/팀 판별, 팀전은 팀
+  // 기준).
+  const allSolved = isTeamMode
+    ? haveAllTeamsFinished(progressRows, [participant.group_id!], totalAnswerCount)
+    : haveAllParticipantsFinished(progressRows, [participant.id], totalAnswerCount);
+
   const roundOver = state?.round_status === "ROUND_FINISHED";
 
   // Only populated once the round has actually ended -- every combo is
   // revealed to everyone regardless of who solved what (R: 라운드 종료시
   // 모든 정답 조합을 전원에게 공개).
   const allCombos = roundOver
-    ? (roundAnswers ?? []).map((a) => ({ displayExpression: a.display_expression }))
+    ? (roundAnswers ?? []).map((a) => ({
+        displayExpression: a.display_expression,
+        // Added alongside devils-plan state route's identical
+        // cellIndexOptions field -- participant screen UI itself is out
+        // of scope for this change (presenter-screen-only request), but
+        // the field is included here so the shape stays consistent with
+        // the presenter route's allCombos.
+        blockIndexOptions: a.block_index_options,
+      }))
     : [];
 
   const { data: participants } = await admin
@@ -170,6 +190,7 @@ export async function GET(
     totalAnswerCount,
     mySolvedCount: mySolvedCombos.length,
     mySolvedCombos,
+    allSolved,
     allCombos,
     attemptHistory,
     standings: isTeamMode ? undefined : standings,

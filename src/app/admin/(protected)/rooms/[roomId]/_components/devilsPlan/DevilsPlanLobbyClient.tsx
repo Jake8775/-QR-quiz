@@ -65,7 +65,7 @@ type DevilsPlanStatusResponse = {
   totalAnswerCount: number;
   remainingAnswerCount: number;
   revealedCombos: { displayExpression: string; cellIndexOptions: number[][]; foundByNickname: string | null }[];
-  unsolvedCombos: { displayExpression: string }[];
+  unsolvedCombos: { displayExpression: string; cellIndexOptions: number[][] }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   finalStandings?: { nickname: string; totalPoints: number; rank: number }[];

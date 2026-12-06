@@ -105,8 +105,6 @@ export async function POST(
     return NextResponse.json({ error: "잘못된 입력입니다" }, { status: 400 });
   }
 
-  const expr = buildExpression(round.blocks, blockIndices);
-
   // Match by the submitted block order's membership in
   // blockIndexOptions, not by a display_expression string match -- same
   // "order-independent cell/block membership" rationale as devils-plan
@@ -118,6 +116,32 @@ export async function POST(
     .eq("run_id", runId)
     .eq("round_index", state.current_round_index);
 
+  const totalAnswerCount = candidateRows?.length ?? 0;
+  const isTeamMode = participant.group_id !== null;
+
+  // Server-side guard: a participant/team that has already solved every
+  // combo this round must be blocked here, before any WRONG penalty or
+  // isDuplicate no-op -- client-side disabling (canInteract/allSolved on
+  // MathTowerAttemptBanner) only hides the UI, it doesn't stop a
+  // different session, a refresh, or a direct API call from still
+  // submitting and eating a WRONG penalty (R: 다 맞춘 참가자/팀은 더 이상
+  // 제출 못 하게 막아야 한다). Reuses the same haveAllParticipantsFinished/
+  // haveAllTeamsFinished helpers the end-condition(B) check below already
+  // uses, just scoped to this one participant/team's key instead of every
+  // key in the room.
+  const guardProgressRows = await fetchRoundProgressRows(admin, runId, state.current_round_index);
+  const alreadySolvedAll = isTeamMode
+    ? haveAllTeamsFinished(guardProgressRows, [participant.group_id!], totalAnswerCount)
+    : haveAllParticipantsFinished(guardProgressRows, [participant.id], totalAnswerCount);
+  if (alreadySolvedAll) {
+    return NextResponse.json(
+      { error: "이미 모든 정답을 맞혔습니다. 라운드 종료까지 기다려주세요" },
+      { status: 409 },
+    );
+  }
+
+  const expr = buildExpression(round.blocks, blockIndices);
+
   const matchedAnswer = (candidateRows ?? []).find((row) =>
     row.block_index_options.some(
       (option: number[]) =>
@@ -125,9 +149,6 @@ export async function POST(
         option.every((n: number, idx: number) => n === blockIndices[idx]),
     ),
   );
-
-  const totalAnswerCount = candidateRows?.length ?? 0;
-  const isTeamMode = participant.group_id !== null;
 
   if (!matchedAnswer) {
     // Genuinely wrong -- no combo matches these blocks at all. This is

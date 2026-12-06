@@ -66,7 +66,7 @@ export function MathTowerProgressDashboard({
   targetNumber: number | null;
   totalAnswerCount: number;
   topProgress: { solvedCount: number; nicknames: string[] };
-  allCombos: { displayExpression: string }[];
+  allCombos: { displayExpression: string; blockIndexOptions: number[][]; solved: boolean }[];
   attemptHistory: MathTowerAttemptRow[];
   isTeamMode: boolean;
   standings?: Standing[];
@@ -82,6 +82,17 @@ export function MathTowerProgressDashboard({
 
   const isLastRound = currentRoundIndex + 1 >= roundCount;
   const roundOver = roundStatus === "ROUND_FINISHED";
+  // allCombos stays [] until ROUND_FINISHED (route-level security
+  // posture, unchanged) -- so both of these are always [] mid-round,
+  // same as devils-plan's revealedCellSets/unsolvedCellSets (R: 맞힌
+  // 정답/못맞힌 정답에 쓰인 블록 구분). A block can land in both lists when
+  // it's shared by a solved combo and a different, still-unsolved combo
+  // -- MathTowerLiveBlocks resolves that overlap by letting "맞힌 정답"
+  // win, same precedence as DevilsPlanLiveGrid.
+  const solvedBlockIndices = allCombos.filter((c) => c.solved).flatMap((c) => c.blockIndexOptions.flat());
+  const unsolvedBlockIndices = allCombos
+    .filter((c) => !c.solved)
+    .flatMap((c) => c.blockIndexOptions.flat());
   const deadline = roundOpenedAt
     ? new Date(new Date(roundOpenedAt).getTime() + timeLimitSeconds * 1000).toISOString()
     : null;
@@ -114,7 +125,11 @@ export function MathTowerProgressDashboard({
           <div className="flex flex-col items-center gap-2">
             <p className="text-2xl font-bold text-zinc-900">목표: {targetNumber}</p>
             <p className="text-sm font-medium text-zinc-500">후보 블록</p>
-            <MathTowerLiveBlocks blocks={blocks} />
+            <MathTowerLiveBlocks
+              blocks={blocks}
+              solvedBlockIndices={solvedBlockIndices}
+              unsolvedBlockIndices={unsolvedBlockIndices}
+            />
           </div>
         </div>
 
@@ -192,21 +207,19 @@ export function MathTowerProgressDashboard({
             </span>
           )}
         </p>
-        {!roundOver && (
-          <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
-            이 게임은 정답이 소진되지 않아, 라운드가 끝나기 전엔 누구의 제출 수식도 보여드리지
-            않습니다 — 라운드가 끝나야 전체 정답과 시도 기록이 공개됩니다
-          </p>
-        )}
-
         {roundOver && allCombos.length > 0 && (
           <div>
             <p className="mb-2 text-base font-medium text-zinc-500">전체 정답 조합</p>
             <div className="flex flex-col gap-1.5">
+              {/* solved(누군가 맞힌 것)=검은색, 그 외(아무도 못 맞힌 것)=
+                  파란색 굵은 글씨 (R: 맞힌 정답은 검은색, 못 맞힌 정답은
+                  파란색 굵은 글씨로 구분). */}
               {allCombos.map((combo, i) => (
                 <div
                   key={i}
-                  className="rounded-md bg-zinc-50 px-3 py-2.5 text-lg font-semibold text-zinc-700"
+                  className={`rounded-md bg-zinc-50 px-3 py-2.5 text-lg ${
+                    combo.solved ? "font-semibold text-zinc-700" : "font-bold text-blue-700"
+                  }`}
                 >
                   {formatDisplayExpression(combo.displayExpression)} = {targetNumber}
                 </div>

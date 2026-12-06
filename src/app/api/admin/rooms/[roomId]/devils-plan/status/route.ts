@@ -123,7 +123,13 @@ export async function GET(
     state?.round_status === "ROUND_FINISHED"
       ? (roundAnswers ?? [])
           .filter((a) => !a.consumed_at)
-          .map((a) => ({ displayExpression: a.display_expression }))
+          .map((a) => ({
+            displayExpression: a.display_expression,
+            // R: 못 맞힌 정답도 3x3 그리드에 어느 칸인지 표시해야 함 --
+            // revealedCombos와 동일하게 cellIndexOptions를 내려준다
+            // (DevilsPlanLiveGrid가 그리드 하이라이트에 사용).
+            cellIndexOptions: a.cell_index_options,
+          }))
       : [];
 
   // Scoped to the current round only -- attemptHistory is a per-round

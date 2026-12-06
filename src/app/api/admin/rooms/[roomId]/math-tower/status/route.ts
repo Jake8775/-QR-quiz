@@ -92,12 +92,21 @@ export async function GET(
 
   const { data: roundAnswers } = await admin
     .from("math_tower_round_answers")
-    .select("display_expression")
+    .select("id, display_expression, block_index_options")
     .eq("run_id", runId)
     .eq("round_index", currentRoundIndex);
 
   const totalAnswerCount = roundAnswers?.length ?? 0;
   const roundOver = state?.round_status === "ROUND_FINISHED";
+
+  // Fetched here (not just down at topProgress below) so allCombos can
+  // mark each combo "solved" using the same rows -- "solved" means
+  // solved by ANY participant/team this round (R: 이 라운드 전체 참가자/팀
+  // 관점에서 맞춘 정답 색 구분), not a single viewer's own progress
+  // (mySolvedCombos on the participant route already covers that
+  // narrower case and is untouched here).
+  const progressRows = await fetchRoundProgressRows(admin, runId, currentRoundIndex);
+  const solvedAnswerIds = new Set(progressRows.map((r) => r.answer_id));
 
   // Unlike cube/devils-plan (where a combo, once shown, is already
   // CONSUMED and therefore safe to reveal early), math-tower's combos
@@ -112,7 +121,14 @@ export async function GET(
   // games. totalAnswerCount above stays unconditionally visible either
   // way (R: 정답 후보 개수는 항상 공개).
   const allCombos = roundOver
-    ? (roundAnswers ?? []).map((a) => ({ displayExpression: a.display_expression }))
+    ? (roundAnswers ?? []).map((a) => ({
+        displayExpression: a.display_expression,
+        // R: 맞힌 정답은 검은색, 못 맞힌 정답은 파란 굵은 글씨로 구분 --
+        // "맞힌" 쪽은 이 라운드 전체 참가자/팀 중 누구든 한 번이라도
+        // 풀었으면 참으로 본다 (solvedAnswerIds, 위에서 미리 조회).
+        blockIndexOptions: a.block_index_options,
+        solved: solvedAnswerIds.has(a.id),
+      }))
     : [];
 
   // attemptHistory itself (not just its expressions) is withheld pre-
@@ -156,7 +172,7 @@ export async function GET(
   // "현재 1등" -- round-scoped, resets on round change (R: 해당 라운드
   // 기준으로 현재 1등인거다). Individual mode: participant nicknames.
   // Team mode: team names (groups.name) instead (R: 현재 1등 팀: {조이름}).
-  const progressRows = await fetchRoundProgressRows(admin, runId, currentRoundIndex);
+  // Reuses progressRows fetched above (allCombos' solved-flag computation).
   let topProgress: { solvedCount: number; nicknames: string[] };
   if (isTeamMode) {
     const { data: groups } = await admin.from("groups").select("id, name").eq("run_id", runId);

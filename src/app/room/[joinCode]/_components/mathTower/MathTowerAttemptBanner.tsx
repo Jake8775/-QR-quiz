@@ -26,6 +26,7 @@ export function MathTowerAttemptBanner({
   roundStatus,
   layerCount,
   blocks,
+  allSolved,
   onSubmit,
   submitting,
   error,
@@ -33,13 +34,32 @@ export function MathTowerAttemptBanner({
   roundStatus: RoundStatus;
   layerCount: number;
   blocks: Block[];
+  allSolved: boolean;
   onSubmit: (blockIndices: number[]) => Promise<void>;
   submitting: boolean;
   error: string | null;
 }) {
   const [selectedBlocks, setSelectedBlocks] = useState<number[]>([]);
 
-  const canInteract = roundStatus === "OPEN" && !submitting;
+  // allSolved blocks interaction too, not just the UI branch below -- a
+  // belt-and-suspenders match for the submit route's own server-side
+  // guard (client disabling alone never stops a direct API call, but it
+  // should still stop THIS banner's own block clicks once the state poll
+  // reports every combo found).
+  const canInteract = roundStatus === "OPEN" && !allSolved && !submitting;
+
+  // 다 맞췄으면 블록 선택/제출 UI 대신 대기 안내만 보여준다 (R: 더 이상
+  // 제출 못 하게 막고, 라운드 종료까지 기다리라고 안내). ROUND_FINISHED의
+  // "라운드 종료 / 진행자가 다음으로 넘어가면 이어서 진행됩니다" 안내와 같은
+  // 톤/구조를 재사용.
+  if (roundStatus === "OPEN" && allSolved) {
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <p className="text-base font-semibold text-zinc-900">모든 정답을 맞췄습니다</p>
+        <p className="text-sm text-zinc-500">라운드가 끝나면 다음으로 넘어갑니다.</p>
+      </div>
+    );
+  }
 
   function handleBlockClick(index: number) {
     if (!canInteract) return;

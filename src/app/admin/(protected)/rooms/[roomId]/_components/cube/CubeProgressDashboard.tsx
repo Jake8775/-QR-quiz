@@ -136,12 +136,6 @@ export function CubeProgressDashboard({
         </div>
 
         <div className="flex flex-col gap-4">
-          {!roundOver && (
-            <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
-              정답은 비공개입니다 — 참가자가 맞히거나 라운드가 끝나야 공개됩니다
-            </p>
-          )}
-
           <div>
             <p className="mb-2 text-base font-medium text-zinc-500">현재 순위 (상위 4명)</p>
             {topStandings.length === 0 ? (

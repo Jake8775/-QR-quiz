@@ -109,7 +109,13 @@ export async function GET(
     state?.round_status === "ROUND_FINISHED"
       ? (roundAnswers ?? [])
           .filter((a) => !a.consumed_at)
-          .map((a) => ({ displayExpression: a.display_expression }))
+          .map((a) => ({
+            displayExpression: a.display_expression,
+            // See status/route.ts's identical field -- lets the
+            // presenter-facing grid (which participants watch too)
+            // highlight which cells an unsolved combo occupies.
+            cellIndexOptions: a.cell_index_options,
+          }))
       : [];
 
   // Scoped to the current round only -- attemptHistory is a per-round
