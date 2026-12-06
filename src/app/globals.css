@@ -3,6 +3,24 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* No screen in this app (presenter or participant) was ever designed
+     with a dark palette -- there are zero `dark:` Tailwind variants
+     anywhere in the codebase. This used to flip to near-black/near-
+     white via @media (prefers-color-scheme: dark) below, which an
+     OS/browser in dark mode applied not just to body's own color but
+     (via `color-scheme`'s effect on form-control UA styling) to every
+     <input>/<textarea>'s default text/background too, independently of
+     any Tailwind bg-white/text-zinc-900 classes already on the
+     element. That's the root cause behind repeated "글씨 색상이 배경과
+     비슷해서 안 보임" reports -- first on a presenter's phone (R:
+     admin/layout.tsx pinned that one area's own background as a
+     narrower fix at the time), then again on a participant's iPad
+     authoring a question (R: 아이패드에서 참가자출제전 문제만드는데 글씨가 잘
+     안보임), which admin/layout.tsx never covered since it's outside
+     /admin. Removed the dark-mode media query entirely and pinned
+     color-scheme to light so this class of bug can't recur anywhere in
+     the app, rather than patching one more screen at a time. */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -10,13 +28,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {

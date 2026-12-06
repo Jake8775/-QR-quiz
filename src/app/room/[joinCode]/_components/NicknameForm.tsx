@@ -52,7 +52,7 @@ export function NicknameForm({
             placeholder="닉네임"
             minLength={2}
             maxLength={15}
-            className="rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+            className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-500"
           />
           <button
             type="submit"

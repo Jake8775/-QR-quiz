@@ -38,7 +38,7 @@ export function OptionRow({
         onChange={(e) => onChangeText(e.target.value)}
         disabled={disabled}
         placeholder="보기 내용"
-        className="flex-1 rounded-md border border-zinc-300 px-2 py-1.5 text-sm outline-none focus:border-zinc-500 disabled:bg-zinc-100 disabled:text-zinc-500"
+        className="flex-1 rounded-md border border-zinc-300 px-2 py-1.5 text-sm text-zinc-900 outline-none focus:border-zinc-500 disabled:bg-zinc-100 disabled:text-zinc-500"
       />
       {!disabled && (
         <button
