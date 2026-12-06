@@ -116,15 +116,21 @@ export async function GET(
 
   // Only populated once the round has actually ended -- every combo is
   // revealed to everyone regardless of who solved what (R: 라운드 종료시
-  // 모든 정답 조합을 전원에게 공개).
+  // 모든 정답 조합을 전원에게 공개). `solved` is scoped to THIS viewer (or
+  // their team) -- unlike the presenter's shared status route, every
+  // participant has a different "내가 맞춘 것" set, so this field only
+  // makes sense on the per-viewer route (R: 참가자마다 맞추고 못맞춘게
+  // 다르니까 참가자 화면에서만 색 구분).
+  const mySolvedAnswerIds = new Set(mySolvedCombos.map((c) => c.answerId));
   const allCombos = roundOver
     ? (roundAnswers ?? []).map((a) => ({
         displayExpression: a.display_expression,
+        solved: mySolvedAnswerIds.has(a.id),
         // Added alongside devils-plan state route's identical
-        // cellIndexOptions field -- participant screen UI itself is out
-        // of scope for this change (presenter-screen-only request), but
-        // the field is included here so the shape stays consistent with
-        // the presenter route's allCombos.
+        // cellIndexOptions field -- block-shape re-rendering on the
+        // participant screen itself is out of scope for this change,
+        // but the field is included here so the shape stays consistent
+        // with the presenter route's allCombos.
         blockIndexOptions: a.block_index_options,
       }))
     : [];

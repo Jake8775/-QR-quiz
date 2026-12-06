@@ -67,7 +67,7 @@ type MathTowerStatusResponse = {
   targetNumber: number | null;
   totalAnswerCount: number;
   topProgress: { solvedCount: number; nicknames: string[] };
-  allCombos: { displayExpression: string; blockIndexOptions: number[][]; solved: boolean }[];
+  allCombos: { displayExpression: string; blockIndexOptions: number[][] }[];
   attemptHistory: MathTowerAttemptRow[];
   standings?: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   teamTotals?: MathTowerTeamTotal[];

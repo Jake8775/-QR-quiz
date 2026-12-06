@@ -66,7 +66,7 @@ export function MathTowerProgressDashboard({
   targetNumber: number | null;
   totalAnswerCount: number;
   topProgress: { solvedCount: number; nicknames: string[] };
-  allCombos: { displayExpression: string; blockIndexOptions: number[][]; solved: boolean }[];
+  allCombos: { displayExpression: string; blockIndexOptions: number[][] }[];
   attemptHistory: MathTowerAttemptRow[];
   isTeamMode: boolean;
   standings?: Standing[];
@@ -82,17 +82,14 @@ export function MathTowerProgressDashboard({
 
   const isLastRound = currentRoundIndex + 1 >= roundCount;
   const roundOver = roundStatus === "ROUND_FINISHED";
-  // allCombos stays [] until ROUND_FINISHED (route-level security
-  // posture, unchanged) -- so both of these are always [] mid-round,
-  // same as devils-plan's revealedCellSets/unsolvedCellSets (R: 맞힌
-  // 정답/못맞힌 정답에 쓰인 블록 구분). A block can land in both lists when
-  // it's shared by a solved combo and a different, still-unsolved combo
-  // -- MathTowerLiveBlocks resolves that overlap by letting "맞힌 정답"
-  // win, same precedence as DevilsPlanLiveGrid.
-  const solvedBlockIndices = allCombos.filter((c) => c.solved).flatMap((c) => c.blockIndexOptions.flat());
-  const unsolvedBlockIndices = allCombos
-    .filter((c) => !c.solved)
-    .flatMap((c) => c.blockIndexOptions.flat());
+  // Unlike devils-plan (where everyone sees the SAME solved/unsolved
+  // split, since a combo is globally consumed), math-tower's combos
+  // are never consumed -- "맞춘 것"은 참가자/팀마다 다르므로, 이 공유된
+  // 진행자 화면에서는 solved/unsolved를 구분하지 않고 모든 정답을 동일하게
+  // 보여준다(파란색으로 통일) -- R: 참가자마다 맞추고 못맞춘게 다르니까
+  // 그냥 정답은 전부 파란색으로 진행자화면에서 보여줘. 색 구분은 참가자
+  // 개인화면(각자 "내가 맞춘 것" 기준)에서만 의미가 있다.
+  const allBlockIndices = allCombos.flatMap((c) => c.blockIndexOptions.flat());
   const deadline = roundOpenedAt
     ? new Date(new Date(roundOpenedAt).getTime() + timeLimitSeconds * 1000).toISOString()
     : null;
@@ -125,11 +122,7 @@ export function MathTowerProgressDashboard({
           <div className="flex flex-col items-center gap-2">
             <p className="text-2xl font-bold text-zinc-900">목표: {targetNumber}</p>
             <p className="text-sm font-medium text-zinc-500">후보 블록</p>
-            <MathTowerLiveBlocks
-              blocks={blocks}
-              solvedBlockIndices={solvedBlockIndices}
-              unsolvedBlockIndices={unsolvedBlockIndices}
-            />
+            <MathTowerLiveBlocks blocks={blocks} usedBlockIndices={allBlockIndices} />
           </div>
         </div>
 
@@ -211,16 +204,11 @@ export function MathTowerProgressDashboard({
           <div>
             <p className="mb-2 text-base font-medium text-zinc-500">전체 정답 조합</p>
             <div className="flex flex-col gap-1.5">
-              {/* solved(누군가 맞힌 것)=검은색, 그 외(아무도 못 맞힌 것)=
-                  파란색 굵은 글씨 (R: 맞힌 정답은 검은색, 못 맞힌 정답은
-                  파란색 굵은 글씨로 구분). */}
+              {/* 참가자마다 맞춘/못맞춘 정답이 다르므로, 이 공유 화면에서는
+                  전부 동일하게(파란 굵은 글씨) 표시한다 (R: 그냥 정답은
+                  전부 파란색으로 진행자화면에서 보여줘). */}
               {allCombos.map((combo, i) => (
-                <div
-                  key={i}
-                  className={`rounded-md bg-zinc-50 px-3 py-2.5 text-lg ${
-                    combo.solved ? "font-semibold text-zinc-700" : "font-bold text-blue-700"
-                  }`}
-                >
+                <div key={i} className="rounded-md bg-zinc-50 px-3 py-2.5 text-lg font-bold text-blue-700">
                   {formatDisplayExpression(combo.displayExpression)} = {targetNumber}
                 </div>
               ))}

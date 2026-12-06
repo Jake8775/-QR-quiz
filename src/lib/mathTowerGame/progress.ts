@@ -27,16 +27,20 @@ export async function fetchRoundProgressRows(
 
 // This participant's own progress (individual mode) -- DISTINCT
 // answer_id count + the displayExpression of each solved combo (R:
-// 본인이 맞춘 정답 표시 + N/전체 진행률).
+// 본인이 맞춘 정답 표시 + N/전체 진행률). answerId travels alongside
+// displayExpression so callers can cross-reference "which of the
+// round's full answer rows did I personally solve" (R: 참가자 화면에서
+// 내가 맞춘 정답과 못맞춘 정답을 색으로 구분).
 export function participantSolvedCombos(
   rows: ProgressRow[],
   participantId: string,
   displayExpressionByAnswerId: Map<string, string>,
-): { displayExpression: string }[] {
+): { answerId: string; displayExpression: string }[] {
   const solvedAnswerIds = new Set(
     rows.filter((r) => r.participant_id === participantId).map((r) => r.answer_id),
   );
   return [...solvedAnswerIds].map((id) => ({
+    answerId: id,
     displayExpression: displayExpressionByAnswerId.get(id) ?? "",
   }));
 }
@@ -48,9 +52,10 @@ export function teamSolvedCombos(
   rows: ProgressRow[],
   groupId: string,
   displayExpressionByAnswerId: Map<string, string>,
-): { displayExpression: string }[] {
+): { answerId: string; displayExpression: string }[] {
   const solvedAnswerIds = new Set(rows.filter((r) => r.group_id === groupId).map((r) => r.answer_id));
   return [...solvedAnswerIds].map((id) => ({
+    answerId: id,
     displayExpression: displayExpressionByAnswerId.get(id) ?? "",
   }));
 }

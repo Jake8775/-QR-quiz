@@ -9,6 +9,11 @@ import { MathTowerRevealedAnswersList } from "@/components/mathTower/MathTowerRe
 import { MathTowerAttemptBanner } from "./MathTowerAttemptBanner";
 import { MathTowerWinnerBanner } from "./MathTowerWinnerBanner";
 import { MathTowerTeamWinnerBanner } from "./MathTowerTeamWinnerBanner";
+// Presenter-only component by directory, but a plain read-only React
+// component -- reused here so the block pool reappears (초록=내가 맞춤,
+// 파란=내가 못맞춤) once ROUND_FINISHED instead of just disappearing
+// (R: 수식의탑도 블록을 라운드 종료 후 다시 보여줘야 된다).
+import { MathTowerLiveBlocks } from "@/app/admin/(protected)/rooms/[roomId]/_components/mathTower/MathTowerLiveBlocks";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const POLL_INTERVAL_MS = 2_500;
@@ -34,7 +39,11 @@ type MathTowerStateResponse = {
   mySolvedCount: number;
   mySolvedCombos: { displayExpression: string }[];
   allSolved: boolean;
-  allCombos: { displayExpression: string }[];
+  // solved: whether THIS viewer (or their team) personally got this
+  // combo right -- scoped per-participant, unlike the shared presenter
+  // screen (R: 참가자마다 맞추고 못맞춘게 다르니까 진행자 화면이 아니라
+  // 참가자 화면에서만 색 구분).
+  allCombos: { displayExpression: string; solved: boolean; blockIndexOptions: number[][] }[];
   attemptHistory: MathTowerAttemptRow[];
   standings?: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   teamTotals?: MathTowerTeamTotal[];
@@ -198,6 +207,21 @@ export function MathTowerParticipantClient({
             <p className="text-base font-semibold text-zinc-900">라운드 종료</p>
             <p className="text-sm text-zinc-500">진행자가 다음으로 넘어가면 이어서 진행됩니다.</p>
           </div>
+        )}
+        {/* 라운드 종료 후엔 선택용 블록 목록(MathTowerAttemptBanner 내부,
+            OPEN 전용) 대신 읍기 전용 하이라이트 블록 풀을 본인 기준
+            (초록=내가 맞춤/파란=내가 못맞춤)으로 다시 보여준다 (R: 수식의탑도
+            블록을 라운드 종료 후 다시 보여줘야 된다). */}
+        {data.roundStatus === "ROUND_FINISHED" && (
+          <MathTowerLiveBlocks
+            blocks={data.blocks}
+            solvedBlockIndices={data.allCombos
+              .filter((c) => c.solved)
+              .flatMap((c) => c.blockIndexOptions.flat())}
+            unsolvedBlockIndices={data.allCombos
+              .filter((c) => !c.solved)
+              .flatMap((c) => c.blockIndexOptions.flat())}
+          />
         )}
         {data.roundStatus === "ROUND_FINISHED" && data.allCombos.length > 0 && (
           <div>
