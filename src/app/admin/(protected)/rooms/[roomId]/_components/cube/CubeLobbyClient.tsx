@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { JoinQr } from "../JoinQr";
 import { GameEndActions } from "../GameEndActions";
 import { GroupModeLobbyDashboard } from "../GroupModeLobbyDashboard";
+import { GameHelpOverlay, GameHelpToggleButton } from "../GameHelpOverlay";
 import { CubeProgressDashboard } from "./CubeProgressDashboard";
 import { CubeWinnerBoard } from "./CubeWinnerBoard";
+import { CubeHelpExample, CUBE_HELP_TEXT } from "./CubeHelpContent";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import type { CubeAttemptRow } from "@/components/cubeGame/CubeHistoryTable";
 
@@ -93,6 +95,11 @@ export function CubeLobbyClient({
   const [groupsData, setGroupsData] = useState<GroupsResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Purely client-side toggle -- no DB/server round-trip. Background
+  // polling (both effects below) keeps running while this overlay is
+  // shown, so closing it always reflects the latest participant/group
+  // state (R: 중간에 참가자 들어오는 것도 확인해야 하니까).
+  const [showHelp, setShowHelp] = useState(false);
   const pollRef = useRef<() => Promise<void>>(async () => {});
   const pollGroupsRef = useRef<() => Promise<void>>(async () => {});
 
@@ -177,6 +184,15 @@ export function CubeLobbyClient({
         <p className="text-sm text-zinc-400">불러오는 중...</p>
       </div>
     );
+  } else if (data.status === "LOBBY" && showHelp) {
+    content = (
+      <GameHelpOverlay
+        title="큐브 공간지각"
+        exampleNode={<CubeHelpExample mode="MIN" />}
+        howToSolveText={CUBE_HELP_TEXT}
+        onClose={() => setShowHelp(false)}
+      />
+    );
   } else if (data.status === "LOBBY" && data.isTeamMode) {
     // Team mode: teams were pre-confirmed at room creation -- same
     // PIN-management screen GROUP/SOLO/TEAM already use (R: 참가자 출제전의
@@ -188,7 +204,10 @@ export function CubeLobbyClient({
         )}
 
         <div className="mx-auto mb-6 flex flex-col items-center gap-2">
-          <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
+          <div className="flex items-center gap-3">
+            <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
+            <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
+          </div>
           <JoinQr joinUrl={joinUrl} />
         </div>
 
@@ -220,6 +239,7 @@ export function CubeLobbyClient({
           <div className="flex flex-col items-center justify-center gap-4">
             <p className="text-lg text-zinc-500">{quizTitle}</p>
             <JoinQr joinUrl={joinUrl} />
+            <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
           </div>
 
           <div className="flex flex-col items-center justify-center gap-4">

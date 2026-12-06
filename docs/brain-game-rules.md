@@ -260,6 +260,36 @@
   강제한다 — 사용자 확정: "최대층수는 5층까지면 충분". 기존에 6/7층으로 생성된 방은
   `blockSelectionSchema`가 여전히 7까지 허용하므로 계속 정상 동작한다.)
 
+## 8. "게임 설명" 오버레이 (진행자 대기화면, 2026-12 추가)
+
+네 게임 모두 LOBBY 화면(개인전 참가자 그리드 + 팀전 `GroupModeLobbyDashboard`)에 "게임 설명"
+토글 버튼이 있다. 구조:
+
+- **공용 쉘**: `_components/GameHelpOverlay.tsx`의 `GameHelpOverlay`(오버레이 자체, 좌측에
+  예시 콘텐츠·우측에 설명 텍스트인 2열 레이아웃)와 `GameHelpToggleButton`(버튼 하나로 열기/
+  닫기 겸용). 각 게임은 이 쉘에 자기 예시 콘텐츠(`exampleNode`)와 설명 텍스트
+  (`howToSolveText`)만 꽂아 넣는다 — 레이아웃/토글 로직을 중복 구현하지 않는다.
+- **게임별 콘텐츠**: 각 게임 디렉토리의 `{Game}HelpContent.tsx`(`CubeHelpContent.tsx`/
+  `DevilsPlanHelpContent.tsx`/`MathTowerHelpContent.tsx`/`BaseballHelpContent.tsx`)가
+  정적 예시 데이터 + 설명 문구를 export한다. 큐브/수식완성/수식의탑은 방 만들기 마법사의
+  기존 미리보기 컴포넌트(`CubeProjectionPreview`/`DevilsPlanGridPreview`/
+  `MathTowerBlockPreview`)를 그대로 재사용한다 — 새로 그리지 않는다. 야구는 그런 미리보기
+  컴포넌트가 원래 없는 게임(진행자가 직접 입력하거나 "랜덤"을 고르는 폼뿐)이라, 라이브
+  대시보드가 이미 쓰는 `BaseballHistoryTable`을 대신 재사용한다.
+- **순수 클라이언트 토글**: 각 `*LobbyClient.tsx`에 `showHelp`(useState) 하나만 추가 —
+  서버/DB 전송 없음. 오버레이가 떠 있어도 참가자/그룹 폴링(`useEffect`)은 그대로 계속
+  돌아가므로, 닫으면 항상 최신 상태가 보인다. 이 토글은 참가자 목록을 **완전히 가린다**
+  (모달이 아니라 그 자리를 교체) — 사용자 확정: "문제 푸는법 설명이 더 중요하다, 대기자를
+  가린다면 진행자가 설명화면을 다시 숨기면 되니까". 게임 진행 중(QUESTION_OPEN) 화면에는
+  이 기능이 없다 — LOBBY 전용으로 범위를 한정했다.
+- **예시 데이터는 반드시 실제 로직을 돌려서 검증한 값을 쓸 것.** 손으로 그린 예시는 실제로
+  불가능한 조합(예: 어떤 큐브로도 나올 수 없는 그림자 셋)이나 틀린 서술("이 블록은 안 쓰인다"
+  같은 거짓 주장)을 만들 수 있다 — 실제로 초안 단계에서 두 번 발생했다(큐브의 MAX/MIN 수치,
+  수식의탑의 "장식용 블록" 서술). `generateRound.ts`들이 전부 `import "server-only"`라 직접
+  호출할 수 없으므로, 로직을 임시 스크립트에 복사해 Node로 돌려서 값을 뽑고 그 결과를
+  리터럴로 하드코딩한다. `GeneratedRound` 등 타입은 `import type`으로만 가져온다(런타임에
+  `generateValidRound()`를 호출하지 않는다).
+
 ---
 
 이 문서는 2026-12 기준 네 게임의 구조를 바탕으로 작성됐다. 신규 게임을 추가한 뒤에는 이

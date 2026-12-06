@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { JoinQr } from "../JoinQr";
 import { GameEndActions } from "../GameEndActions";
 import { GroupModeLobbyDashboard } from "../GroupModeLobbyDashboard";
+import { GameHelpOverlay, GameHelpToggleButton } from "../GameHelpOverlay";
 import { DevilsPlanProgressDashboard } from "./DevilsPlanProgressDashboard";
 import { DevilsPlanWinnerBoard } from "./DevilsPlanWinnerBoard";
+import { DevilsPlanHelpExample, DEVILS_PLAN_HELP_TEXT } from "./DevilsPlanHelpContent";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import type { DevilsPlanAttemptRow } from "@/components/devilsPlan/DevilsPlanHistoryTable";
 
@@ -92,6 +94,7 @@ export function DevilsPlanLobbyClient({
   const [groupsData, setGroupsData] = useState<GroupsResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const pollRef = useRef<() => Promise<void>>(async () => {});
   const pollGroupsRef = useRef<() => Promise<void>>(async () => {});
 
@@ -176,6 +179,15 @@ export function DevilsPlanLobbyClient({
         <p className="text-sm text-zinc-400">불러오는 중...</p>
       </div>
     );
+  } else if (data.status === "LOBBY" && showHelp) {
+    content = (
+      <GameHelpOverlay
+        title="수식완성"
+        exampleNode={<DevilsPlanHelpExample />}
+        howToSolveText={DEVILS_PLAN_HELP_TEXT}
+        onClose={() => setShowHelp(false)}
+      />
+    );
   } else if (data.status === "LOBBY" && data.isTeamMode) {
     // Team mode: teams were pre-confirmed at room creation -- same
     // PIN-management screen GROUP/SOLO/TEAM already use (R: 참가자 출제전의
@@ -187,7 +199,10 @@ export function DevilsPlanLobbyClient({
         )}
 
         <div className="mx-auto mb-6 flex flex-col items-center gap-2">
-          <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
+          <div className="flex items-center gap-3">
+            <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
+            <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
+          </div>
           <JoinQr joinUrl={joinUrl} />
         </div>
 
@@ -219,6 +234,7 @@ export function DevilsPlanLobbyClient({
           <div className="flex flex-col items-center justify-center gap-4">
             <p className="text-lg text-zinc-500">{quizTitle}</p>
             <JoinQr joinUrl={joinUrl} />
+            <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
           </div>
 
           <div className="flex flex-col items-center justify-center gap-4">

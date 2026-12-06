@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { JoinQr } from "../JoinQr";
 import { GameEndActions } from "../GameEndActions";
 import { GroupModeLobbyDashboard } from "../GroupModeLobbyDashboard";
+import { GameHelpOverlay, GameHelpToggleButton } from "../GameHelpOverlay";
 import { MathTowerProgressDashboard } from "./MathTowerProgressDashboard";
 import { MathTowerWinnerBoard } from "./MathTowerWinnerBoard";
 import { MathTowerTeamWinnerBoard } from "./MathTowerTeamWinnerBoard";
+import { MathTowerHelpExample, MATH_TOWER_HELP_TEXT } from "./MathTowerHelpContent";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import type { MathTowerAttemptRow } from "@/components/mathTower/MathTowerHistoryTable";
 
@@ -88,6 +90,7 @@ export function MathTowerLobbyClient({
   const [groupsData, setGroupsData] = useState<GroupsResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const pollRef = useRef<() => Promise<void>>(async () => {});
   const pollGroupsRef = useRef<() => Promise<void>>(async () => {});
 
@@ -167,6 +170,15 @@ export function MathTowerLobbyClient({
         <p className="text-sm text-zinc-400">불러오는 중...</p>
       </div>
     );
+  } else if (data.status === "LOBBY" && showHelp) {
+    content = (
+      <GameHelpOverlay
+        title="수식의탑"
+        exampleNode={<MathTowerHelpExample />}
+        howToSolveText={MATH_TOWER_HELP_TEXT}
+        onClose={() => setShowHelp(false)}
+      />
+    );
   } else if (data.status === "LOBBY" && data.isTeamMode) {
     content = (
       <div className="flex min-h-screen flex-col px-6 py-8">
@@ -175,7 +187,10 @@ export function MathTowerLobbyClient({
         )}
 
         <div className="mx-auto mb-6 flex flex-col items-center gap-2">
-          <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
+          <div className="flex items-center gap-3">
+            <p className="text-2xl font-semibold text-zinc-900">{quizTitle}</p>
+            <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
+          </div>
           <JoinQr joinUrl={joinUrl} />
         </div>
 
@@ -207,6 +222,7 @@ export function MathTowerLobbyClient({
           <div className="flex flex-col items-center justify-center gap-4">
             <p className="text-lg text-zinc-500">{quizTitle}</p>
             <JoinQr joinUrl={joinUrl} />
+            <GameHelpToggleButton open={false} onToggle={() => setShowHelp(true)} />
           </div>
 
           <div className="flex flex-col items-center justify-center gap-4">
