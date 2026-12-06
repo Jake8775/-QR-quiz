@@ -77,8 +77,20 @@ export async function GET(
   // 수 있게) rather than quizzes.mode === 'TEAM', since the same
   // NORMAL/TEAM-authored quiz content can become either kind of room.
   const usesGroupAwareLeaderboard = mode === "GROUP" || mode === "SOLO";
-  const usesGroupScores =
-    mode === "GROUP" || ((mode === "NORMAL" || mode === "TEAM") && run.team_mode === true);
+  // This room's own team-ness (quiz_runs.team_mode), exposed to the
+  // client so LobbyClient can show the PIN-management dashboard for a
+  // team-mode NORMAL/TEAM room too -- not just GROUP/SOLO (R: 진행자출제전
+  // 만들어진 방에서 팀전으로 하면 pin번호 안내없는 버그). GROUP rooms are
+  // always team-mode by definition (every participant must pick a group);
+  // SOLO rooms never are (each participant gets their own 1-person group,
+  // no PIN step at all) -- both already have dedicated UI branches below
+  // that don't need this flag, so it's really only meaningful for
+  // NORMAL/TEAM here.
+  const isTeamMode = mode === "GROUP" || ((mode === "NORMAL" || mode === "TEAM") && run.team_mode === true);
+  // Identical formula to isTeamMode above (SOLO never matches either) --
+  // kept as its own name since this one specifically gates
+  // buildGroupScores, not the LobbyClient UI branch.
+  const usesGroupScores = isTeamMode;
 
   if (run.status === "LOBBY" || run.status === "FINISHED") {
     if (run.status === "FINISHED") {
@@ -86,9 +98,9 @@ export async function GET(
         ? await buildGroupAwareLeaderboard(supabase, run.id)
         : await buildLeaderboard(supabase, run.id);
       const groupScores = usesGroupScores ? await buildGroupScores(supabase, run.id) : undefined;
-      return NextResponse.json({ ...base, leaderboard, groupScores });
+      return NextResponse.json({ ...base, isTeamMode, leaderboard, groupScores });
     }
-    return NextResponse.json(base);
+    return NextResponse.json({ ...base, isTeamMode });
   }
 
   const { data: currentQuestion } = await supabase

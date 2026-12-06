@@ -30,6 +30,13 @@ type LeaderboardRow = {
 type RunStatusResponse = {
   status: RunStatus;
   mode?: "NORMAL" | "GROUP" | "TEAM" | "SOLO";
+  // This room's own team-ness (quiz_runs.team_mode) -- GROUP is always
+  // true, SOLO always false, and for NORMAL/TEAM it reflects whatever
+  // was picked when THIS room was created (R: 방을 만들 때마다 개인전/
+  // 팀전을 다시 선택할 수 있게), not quizzes.mode. Only present once
+  // run-status has resolved the room (undefined during the initial
+  // "불러오는 중" render).
+  isTeamMode?: boolean;
   currentQuestionIndex: number;
   totalQuestions: number;
   participants: Participant[];
@@ -132,14 +139,17 @@ export function LobbyClient({
     };
   }, [roomId]);
 
-  // Separate poll for group-mode's own dashboard data -- only runs while
-  // the run is still LOBBY (group/solo review happens before the game
-  // starts), and only once run-status has told us this room is GROUP or
-  // SOLO mode (TEAM's teams are pre-confirmed, nothing to review; NORMAL
-  // has no groups at all). For those two modes data?.mode never matches,
-  // so this never fires at all on those paths.
+  // Separate poll for the group/PIN dashboard's own data -- only runs
+  // while the run is still LOBBY, and only once run-status has told us
+  // this room actually has groups to show: GROUP/SOLO always do, and
+  // NORMAL/TEAM do too now whenever THIS room was created as team-mode
+  // (isTeamMode, from quiz_runs.team_mode -- R: 방을 만들 때마다 개인전/
+  // 팀전을 다시 선택할 수 있게, 팀전이면 PIN 안내가 나와야 한다). A
+  // non-team NORMAL/TEAM room has isTeamMode=false, so this never fires
+  // there, same as before.
   useEffect(() => {
-    if ((data?.mode !== "GROUP" && data?.mode !== "SOLO") || data.status !== "LOBBY") return;
+    const hasGroupsToShow = data?.mode === "GROUP" || data?.mode === "SOLO" || data?.isTeamMode === true;
+    if (!hasGroupsToShow || data?.status !== "LOBBY") return;
     let cancelled = false;
 
     async function poll() {
@@ -160,7 +170,7 @@ export function LobbyClient({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [roomId, data?.mode, data?.status]);
+  }, [roomId, data?.mode, data?.status, data?.isTeamMode]);
 
   async function callAction(path: string) {
     setSubmitting(true);
@@ -193,7 +203,10 @@ export function LobbyClient({
         <p className="text-sm text-zinc-400">불러오는 중...</p>
       </div>
     );
-  } else if (data.status === "LOBBY" && (data.mode === "GROUP" || data.mode === "SOLO")) {
+  } else if (
+    data.status === "LOBBY" &&
+    (data.mode === "GROUP" || data.mode === "SOLO" || data.isTeamMode === true)
+  ) {
     content = (
       <div className="flex min-h-screen flex-col px-6 py-8">
         {actionError && (
