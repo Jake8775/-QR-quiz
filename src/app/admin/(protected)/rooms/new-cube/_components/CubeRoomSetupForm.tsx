@@ -61,8 +61,14 @@ export function CubeRoomSetupForm() {
 
   function handleConfirmRound() {
     if (!draftRound) return;
-    if (confirmedRounds.length >= roundCount) return;
-    setConfirmedRounds((prev) => [...prev, draftRound]);
+    // The roundCount check must happen INSIDE the updater (against prev,
+    // not the outer confirmedRounds.length) -- a double-fired click (some
+    // browsers/trackpads can dispatch one physical click as two click
+    // events) would otherwise read the same stale length twice, pass the
+    // guard both times, and append draftRound twice in one go, silently
+    // completing all rounds from a single round's click (R: 라운드 확정을
+    // 한 번 눌렀는데 모든 라운드가 확정됨).
+    setConfirmedRounds((prev) => (prev.length >= roundCount ? prev : [...prev, draftRound]));
     setDraftRound(null);
   }
 
