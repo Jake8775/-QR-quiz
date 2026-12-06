@@ -6,7 +6,7 @@ export default function NewMathGamePage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
       <h1 className="mb-6 text-lg font-semibold text-zinc-900">
-        수학게임 — 종류 선택
+        두뇌게임 — 종류 선택
       </h1>
 
       <div className="flex flex-col gap-4">
