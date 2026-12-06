@@ -10,9 +10,11 @@ import type { GeneratedRound } from "@/lib/devilsPlan/generateRound";
 // step (R: 새로고침해서 문제 만들 때 정답이 보이지 않게 하고 싶다) -- purely a
 // client-side render decision, nothing persisted server-side for it.
 //
-// Presenter-only screen, desktop-only -- always 2 columns, no
-// responsive 1-column fallback: 3x3 grid (centered) on the left,
-// "정답 N개" list on the right so both are visible at a glance.
+// 2 columns on sm+ (3x3 grid on the left, "정답 N개" list on the right so
+// both are visible at a glance), 1-column stack below that -- this
+// component was originally room-setup-only (desktop), but is now also
+// reused inside GameHelpOverlay, which a presenter can open on a phone
+// (R: 게임 설명 화면이 모바일에서도 눌리지 않게).
 export function DevilsPlanGridPreview({
   round,
   showAnswers = true,
@@ -21,7 +23,7 @@ export function DevilsPlanGridPreview({
   showAnswers?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
       <div className="mx-auto w-full max-w-xs">
         <div className="grid grid-cols-3 gap-2">
           {round.terms.map((term, index) => (

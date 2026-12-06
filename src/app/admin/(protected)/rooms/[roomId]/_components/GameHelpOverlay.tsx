@@ -3,12 +3,15 @@
 // Shared full-screen "게임 설명" shell for all 4 brain games (baseball/
 // cube/devils-plan/math-tower). Presenter-only toggle, purely client
 // state (no DB/server round-trip) -- opening it fully covers whatever
-// was in that spot (participant grid or team PIN dashboard), since the
-// user explicitly prioritized the rule explanation over keeping the
-// participant list visible ("문제 푸는법 설명이 더 중요하다") and can
-// just close it again to check on arrivals. Background polling for the
-// participant list keeps running underneath regardless of this toggle,
-// so closing it always shows the latest state.
+// was in that spot (the individual-mode participant grid, OR the
+// team-mode PIN dashboard -- hence the button says "닫기", not
+// "참가자 목록으로 돌아가기", since in team mode what's hidden is the PIN
+// screen, not a participant list), since the user explicitly
+// prioritized the rule explanation over keeping either visible
+// ("문제 푸는법 설명이 더 중요하다") and can just close it again to check
+// on arrivals. Background polling for the participant/group list keeps
+// running underneath regardless of this toggle, so closing it always
+// shows the latest state.
 //
 // Each game supplies its own example content (exampleNode, reusing its
 // existing setup-wizard preview component) and explanation text
@@ -27,7 +30,7 @@ export function GameHelpToggleButton({
       onClick={onToggle}
       className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
     >
-      {open ? "참가자 목록으로 돌아가기" : "게임 설명"}
+      {open ? "닫기" : "게임 설명"}
     </button>
   );
 }

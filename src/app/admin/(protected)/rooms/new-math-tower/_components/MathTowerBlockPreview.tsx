@@ -9,6 +9,9 @@ import type { GeneratedRound } from "@/lib/mathTowerGame/generateRound";
 // MathTowerRoomSetupForm's SETTINGS step, purely a client-side render
 // decision. Unlike the fixed 3x3 grid, blocks here are a variable-length
 // pool (2*K+2 items) shown as a wrapping list rather than a square grid.
+// 2 columns on sm+, 1-column stack below that -- also reused inside
+// GameHelpOverlay, which a presenter can open on a phone (R: 게임 설명
+// 화면이 모바일에서도 눌리지 않게).
 export function MathTowerBlockPreview({
   round,
   showAnswers = true,
@@ -17,7 +20,7 @@ export function MathTowerBlockPreview({
   showAnswers?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
       <div>
         <p className="mb-2 text-sm font-medium text-zinc-500">
           후보 블록 {round.blocks.length}개 (목표층수 {round.layerCount}층)
