@@ -10,31 +10,39 @@ import { GroupCountField } from "../../_components/GroupCountField";
 import { CubeProjectionPreview } from "./CubeProjectionPreview";
 
 type Step = "SETTINGS" | "ROUNDS" | "REVIEW";
-type DraftRound = CubeGeneratedRound & { mode: CubeMode };
+type DraftRound = CubeGeneratedRound & { mode: CubeMode; cubeSize: number };
 
 // Same 3-step wizard shape as DevilsPlanRoomSetupForm (SETTINGS ->
-// ROUNDS(새로고침/확정 반복) -> REVIEW). Differences: cubeSize is a
-// room-wide setting chosen once in SETTINGS (not per round), each
-// round's MAX/MIN mode is chosen by the presenter right before
-// generating that round, and correctAnswer is never rendered anywhere
-// in this wizard (R4) even though it travels inside confirmedRounds'
-// client state so the final commit can send it along.
+// ROUNDS(새로고침/확정 반복) -> REVIEW). cubeSize is chosen PER ROUND now
+// (R: 매 라운드 문제 만들 때마다 큐브 크기를 바꿀 수 있게, 기본값 3x3x3), same
+// UX as math-tower's per-round layerCount -- not a room-wide SETTINGS
+// value anymore. Each round's MAX/MIN mode is chosen by the presenter
+// right before generating that round, and correctAnswer is never
+// rendered anywhere in this wizard unless the presenter opts into
+// showing it via the "진행자 화면에 정답 표시" toggle below, even though it
+// always travels inside confirmedRounds' client state so the final
+// commit can send it along.
 export function CubeRoomSetupForm() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("SETTINGS");
 
   const [topic, setTopic] = useState("");
-  const [cubeSize, setCubeSize] = useState(3);
   const [roundCount, setRoundCount] = useState(3);
   const [timeLimitSeconds, setTimeLimitSeconds] = useState(30);
   const [correctPoints, setCorrectPoints] = useState(100);
   const [wrongPoints, setWrongPoints] = useState(50);
+  // Controls only the "새로고침" preview below (showAnswers on
+  // CubeProjectionPreview) -- purely client-side, never sent to
+  // createCubeRoomAction. The live in-game dashboard always hides the
+  // correct answer until ROUND_FINISHED regardless of this (see
+  // cube/status/route.ts).
   const [answerVisibleToPresenter, setAnswerVisibleToPresenter] = useState(true);
   const [teamMode, setTeamMode] = useState(false);
   const [groupCount, setGroupCount] = useState(4);
 
   const [confirmedRounds, setConfirmedRounds] = useState<DraftRound[]>([]);
   const [draftMode, setDraftMode] = useState<CubeMode>("MAX");
+  const [draftCubeSize, setDraftCubeSize] = useState(3);
   const [draftRound, setDraftRound] = useState<DraftRound | null>(null);
   const [generating, setGenerating] = useState(false);
 
@@ -48,12 +56,12 @@ export function CubeRoomSetupForm() {
     setGenerating(true);
     setError(null);
     try {
-      const result = await generateCubeRoundAction(cubeSize, draftMode);
+      const result = await generateCubeRoundAction(draftCubeSize, draftMode);
       if (!result.success) {
         setError(result.error);
         return;
       }
-      setDraftRound({ ...result.round, mode: draftMode });
+      setDraftRound({ ...result.round, mode: draftMode, cubeSize: draftCubeSize });
     } finally {
       setGenerating(false);
     }
@@ -82,16 +90,15 @@ export function CubeRoomSetupForm() {
 
     const input: CubeSetupInput = {
       topic,
-      cubeSize,
       roundCount,
       timeLimitSeconds,
       correctPoints,
       wrongPoints,
-      answerVisibleToPresenter,
       teamMode,
       groupCount: teamMode ? groupCount : undefined,
       rounds: confirmedRounds.map((r) => ({
         mode: r.mode,
+        cubeSize: r.cubeSize,
         frontView: r.frontView,
         sideView: r.sideView,
         topView: r.topView,
@@ -141,26 +148,6 @@ export function CubeRoomSetupForm() {
           />
 
           <GroupCountField teamMode={teamMode} value={groupCount} onChange={setGroupCount} />
-
-          <div className="flex flex-col gap-1">
-            <span className="text-sm text-zinc-700">큐브 크기 (방 전체 공통)</span>
-            <div className="flex gap-2">
-              {[2, 3, 4, 5].map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => setCubeSize(size)}
-                  className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
-                    cubeSize === size
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
-                  }`}
-                >
-                  {size} x {size} x {size}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <label className="flex flex-col gap-1">
             <span className="text-sm text-zinc-700">라운드 수</span>
@@ -241,8 +228,8 @@ export function CubeRoomSetupForm() {
             </div>
             <span className="text-xs text-zinc-400">
               {answerVisibleToPresenter
-                ? "진행 중에도 진행자 화면에 정답이 바로 보입니다"
-                : "참가자가 맞히거나 라운드가 끝나야 진행자 화면에 정답이 공개됩니다"}
+                ? "문제 생성 시 정답이 바로 보입니다"
+                : "문제 생성 시 정답이 숨겨집니다 (라운드 확정 여부와는 무관합니다)"}
             </span>
           </div>
         </div>
@@ -278,7 +265,7 @@ export function CubeRoomSetupForm() {
           라운드 {curRoundIndex + 1} / {roundCount} 준비
         </h1>
         <p className="mb-6 text-sm text-zinc-500">
-          모드를 고르고 새로고침을 눌러 문제를 생성하세요. 괜찮으면 확정해주세요. 몇 번이든 다시
+          모드를 고르고 문제 생성을 눌러 문제를 만드세요. 괜찮으면 확정해주세요. 몇 번이든 다시
           생성할 수 있습니다.
         </p>
 
@@ -289,7 +276,10 @@ export function CubeRoomSetupForm() {
                 key={i}
                 className="flex items-center justify-between gap-2 text-sm text-zinc-500"
               >
-                <span>라운드 {i + 1} 확정됨 — 모드 {r.mode === "MAX" ? "최대" : "최소"}</span>
+                <span>
+                  라운드 {i + 1} 확정됨 — 모드 {r.mode === "MAX" ? "최대" : "최소"}, {r.cubeSize}x
+                  {r.cubeSize}x{r.cubeSize}
+                </span>
                 <button
                   type="button"
                   onClick={() => handleDeleteRound(i)}
@@ -330,13 +320,40 @@ export function CubeRoomSetupForm() {
             </label>
           </div>
 
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-zinc-700">이 라운드의 큐브 크기</span>
+            <div className="flex gap-2">
+              {[2, 3, 4, 5].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => {
+                    setDraftCubeSize(size);
+                    setDraftRound(null);
+                  }}
+                  className={`rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                    draftCubeSize === size
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-300 text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  {size} x {size} x {size}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-zinc-400">
+              라운드마다 다르게 설정할 수 있습니다 — 바꾼 뒤 문제 생성을 누르면 이 크기로 다시
+              생성됩니다.
+            </span>
+          </div>
+
           <button
             type="button"
             onClick={handleRefresh}
             disabled={generating}
             className="self-start rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50"
           >
-            {generating ? "생성 중..." : "새로고침"}
+            {generating ? "생성 중..." : "문제 생성"}
           </button>
 
           {draftRound && (
@@ -344,6 +361,8 @@ export function CubeRoomSetupForm() {
               frontView={draftRound.frontView}
               sideView={draftRound.sideView}
               topView={draftRound.topView}
+              correctAnswer={draftRound.correctAnswer}
+              showAnswers={answerVisibleToPresenter}
             />
           )}
         </div>
@@ -384,15 +403,13 @@ export function CubeRoomSetupForm() {
         {confirmedRounds.map((r, i) => (
           <div key={i} className="rounded-md border border-zinc-200 px-4 py-3">
             <p className="font-medium text-zinc-900">라운드 {i + 1}</p>
-            <p className="text-sm text-zinc-500">모드: {r.mode === "MAX" ? "최대 개수" : "최소 개수"}</p>
+            <p className="text-sm text-zinc-500">
+              모드: {r.mode === "MAX" ? "최대 개수" : "최소 개수"}, {r.cubeSize}x{r.cubeSize}x
+              {r.cubeSize}
+            </p>
           </div>
         ))}
       </div>
-      <p className="mt-2 text-center text-xs font-medium text-amber-600">
-        {answerVisibleToPresenter
-          ? "진행자 화면에는 정답이 바로 공개됩니다"
-          : "진행자 화면에도 정답은 공개되지 않습니다"}
-      </p>
 
       {error && (
         <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>

@@ -50,12 +50,10 @@ type CubeStatusResponse = {
   // MATH_GAME team mode -- see BaseballLobbyClient's identical field.
   isTeamMode: boolean;
   settings: {
-    cubeSize: number;
     roundCount: number;
     timeLimitSeconds: number;
     correctPoints: number;
     wrongPoints: number;
-    answerVisibleToPresenter: boolean;
   };
   participants: Participant[];
   currentRoundIndex: number;
@@ -289,7 +287,6 @@ export function CubeLobbyClient({
           attemptHistory={data.attemptHistory}
           standings={data.standings}
           revealedAnswer={data.revealedAnswer}
-          answerVisibleToPresenter={data.settings.answerVisibleToPresenter}
           onForceNextRound={() => callAction("cube/force-next-round")}
           submitting={submitting}
         />

@@ -947,7 +947,6 @@ export interface Database {
       cube_settings: {
         Row: {
           run_id: string;
-          cube_size: number;
           round_count: number;
           time_limit_seconds: number;
           correct_points: number;
@@ -957,7 +956,6 @@ export interface Database {
         };
         Insert: {
           run_id: string;
-          cube_size: number;
           round_count: number;
           time_limit_seconds?: number;
           correct_points: number;
@@ -967,7 +965,6 @@ export interface Database {
         };
         Update: {
           run_id?: string;
-          cube_size?: number;
           round_count?: number;
           time_limit_seconds?: number;
           correct_points?: number;
@@ -1352,7 +1349,6 @@ export interface Database {
       cube_settings_templates: {
         Row: {
           quiz_id: string;
-          cube_size: number;
           round_count: number;
           time_limit_seconds: number;
           correct_points: number;
@@ -1361,7 +1357,6 @@ export interface Database {
         };
         Insert: {
           quiz_id: string;
-          cube_size: number;
           round_count: number;
           time_limit_seconds?: number;
           correct_points: number;
@@ -1370,7 +1365,6 @@ export interface Database {
         };
         Update: {
           quiz_id?: string;
-          cube_size?: number;
           round_count?: number;
           time_limit_seconds?: number;
           correct_points?: number;

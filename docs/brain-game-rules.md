@@ -227,6 +227,22 @@
   실제로는 더 이상 쓰지 않음) UI/서버 로직에서 전부 제거했다 — 라운드 중엔 본인(팀전은
   본인 팀)이 맞춘 정답만 본인 화면에 보이고, `allCombos`/`attemptHistory`는 서버가
   `ROUND_FINISHED`가 되기 전까지 무조건 빈 배열로 응답한다(진행자에게도 예외 없음).
+- **cube의 "문제 생성" 미리보기(`CubeProjectionPreview`, 버튼 텍스트는 2026-12에 "새로고침"
+  에서 "문제 생성"으로 바꿔 전 게임에 통일)는 한때 `correctAnswer` 자체를 prop으로조차 받지
+  않았다 (옛 R4: 정답 개수를 설정 단계 미리보기에서도 항상 숨김).** 2026-12에
+  devils-plan/math-tower와 동일한 `showAnswers` 토글 패턴으로 바꾸면서 이 R4를 의도적으로
+  뒤집었다 — `correctAnswer`를 prop으로 받아 `showAnswers`(기본 true)일 때만 렌더링한다.
+  라이브 인게임 대시보드(`CubeProgressDashboard`)의 "라운드 끝나기 전엔 항상 숨김" 동작과는
+  완전히 별개이고, 그쪽은 이 토글의 영향을 받지 않는다.
+- **cube_size는 2026-12부터 방 전체 공통 설정이 아니라 라운드마다 고르는 값이다 (R: 매
+  라운드 문제 만들 때마다 큐브 크기를 바꿀 수 있게, 기본값 3x3x3).** math-tower의
+  layerCount와 동일한 패턴 — `cubeRoundDraftSchema`로 이동했고, `cube_settings`/
+  `cube_settings_templates`의 `cube_size` 컬럼은 마이그레이션
+  `00000000000019_cube_round_level_size.sql`로 완전히 삭제했다(남겨두고 안 쓰는 방식이
+  아님 -- "방 전체 하나의 크기"라는 개념 자체가 없어졌으므로 대표값을 넣을 자리가 없었다).
+  `cube_rounds.front_view` 등 jsonb 컬럼에는 원래부터 크기 제약이 없었고
+  `ProjectionGrid`도 `grid.length`로 크기를 자체 계산하므로, 라운드별 크기 자체는 이
+  변경 전부터 데이터 구조상 문제가 없었다 -- `cube_size`는 순전히 "설정 UI/검증용" 값이었다.
 - **수식의탑의 `scoring.ts`는 다른 3종에 대응 파일이 없다.** 유일하게 "맞추는 속도에 따라
   가점이 선형으로 차등 지급"되는 게임이라(제한시간 시작 즉시 100%, 마감 직전 50%) 전용
   점수 공식이 필요했다 — `src/lib/scoring.ts`의 퀴즈모드용 `computeAwardedPoints`와 수식은

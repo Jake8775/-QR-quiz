@@ -8,13 +8,15 @@ import { buildCubeTeamScores } from "@/lib/cubeGame/teamScoreboard";
 const ONLINE_THRESHOLD_MS = 30_000;
 
 // Presenter poll, 1s interval (matches devils-plan/status's cadence).
-// correct_answer is shown throughout the round whenever the room's
-// cube_settings.answer_visible_to_presenter is true (the default --
-// R: 진행자는 기본적으로 답을 볼수 있는게 기본값이어야해), and always revealed
-// once ROUND_FINISHED regardless of that flag (R: 진행자가 참가자들이
-// 답을 못찾고 헤매는 경우 강제종료하면 정답을 공개해줄 수 있어야 함). Both are
-// overrides of the original "always hidden, even from the presenter" R4
-// intent -- the presenter can still opt back into full secrecy per room.
+// correct_answer is unconditionally hidden until ROUND_FINISHED (R: 라운드
+// 진행 중엔 항상 숨김, 라운드 끝나면 공개) -- same posture as math-tower/
+// devils-plan. This screen is one participants watch over the
+// presenter's shoulder, so "show me the answer mid-round" was a
+// standing answer leak, not a convenience -- the earlier
+// answer_visible_to_presenter-gated version let the presenter opt into
+// showing this live, which has been removed. ROUND_FINISHED still always
+// reveals it (R: 진행자가 참가자들이 답을 못찾고 헤매는 경우 강제종료하면
+// 정답을 공개해줄 수 있어야 함), since the round is over either way.
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ roomId: string }> },
@@ -52,9 +54,7 @@ export async function GET(
 
   const { data: settings } = await supabase
     .from("cube_settings")
-    .select(
-      "cube_size, round_count, time_limit_seconds, correct_points, wrong_points, answer_visible_to_presenter",
-    )
+    .select("round_count, time_limit_seconds, correct_points, wrong_points")
     .eq("run_id", runId)
     .maybeSingle();
   if (!settings) {
@@ -115,13 +115,8 @@ export async function GET(
     state?.round_status === "GAME_FINISHED" ? await buildCubeTeamScores(admin, runId) : [];
   const teamScores = teamScoresResult.length > 0 ? teamScoresResult : undefined;
 
-  // Shown throughout the round (not just once ROUND_FINISHED) when the
-  // presenter opted into answer_visible_to_presenter at room creation --
-  // default true (R: 진행자는 기본적으로 답을 볼수 있고, 직접 답을 입력할수있는게
-  // 기본값이어야해). ROUND_FINISHED still always reveals it regardless of
-  // the toggle, since the round is over either way at that point.
   let revealedAnswer: number | null = null;
-  if (settings.answer_visible_to_presenter || state?.round_status === "ROUND_FINISHED") {
+  if (state?.round_status === "ROUND_FINISHED") {
     const { data: secret } = await admin
       .from("cube_round_secrets")
       .select("correct_answer")
@@ -135,12 +130,10 @@ export async function GET(
     status: run.status,
     isTeamMode,
     settings: {
-      cubeSize: settings.cube_size,
       roundCount: settings.round_count,
       timeLimitSeconds: settings.time_limit_seconds,
       correctPoints: settings.correct_points,
       wrongPoints: settings.wrong_points,
-      answerVisibleToPresenter: settings.answer_visible_to_presenter,
     },
     participants: participantPayload,
     currentRoundIndex,

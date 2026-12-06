@@ -64,12 +64,10 @@ export async function createCubeRoomAction(
   }
   const {
     topic,
-    cubeSize,
     roundCount,
     timeLimitSeconds,
     correctPoints,
     wrongPoints,
-    answerVisibleToPresenter,
     teamMode,
     groupCount,
     rounds,
@@ -96,14 +94,19 @@ export async function createCubeRoomAction(
   }
   const { room, run, joinCode } = created;
 
+  // answer_visible_to_presenter is left at its DB default (true) and no
+  // longer meaningfully read anywhere -- the live in-game dashboard now
+  // unconditionally hides the correct answer until ROUND_FINISHED (R:
+  // 라운드 진행 중엔 항상 숨김), matching math-tower/devils-plan's posture.
+  // The "진행자 화면에 정답 표시" checkbox with this same label now lives
+  // purely in CubeRoomSetupForm's own client state, controlling only its
+  // "새로고침" preview -- nothing to persist for that.
   const { error: settingsError } = await supabase.from("cube_settings").insert({
     run_id: run.id,
-    cube_size: cubeSize,
     round_count: roundCount,
     time_limit_seconds: timeLimitSeconds,
     correct_points: correctPoints,
     wrong_points: -wrongPoints,
-    answer_visible_to_presenter: answerVisibleToPresenter,
   });
   if (settingsError) {
     return { success: false, error: "큐브게임 설정 저장에 실패했습니다" };
@@ -163,12 +166,10 @@ export async function createCubeRoomAction(
   // Templates for reuse -- see reuseCubeRoomAction.
   const { error: templateSettingsError } = await admin.from("cube_settings_templates").insert({
     quiz_id: quiz.id,
-    cube_size: cubeSize,
     round_count: roundCount,
     time_limit_seconds: timeLimitSeconds,
     correct_points: correctPoints,
     wrong_points: -wrongPoints,
-    answer_visible_to_presenter: answerVisibleToPresenter,
   });
   if (templateSettingsError) {
     return { success: false, error: "재사용 템플릿 저장에 실패했습니다" };
@@ -244,7 +245,7 @@ export async function reuseCubeRoomAction(
   const admin = createAdminClient();
   const { data: settingsTemplate } = await admin
     .from("cube_settings_templates")
-    .select("cube_size, round_count, time_limit_seconds, correct_points, wrong_points, answer_visible_to_presenter")
+    .select("round_count, time_limit_seconds, correct_points, wrong_points")
     .eq("quiz_id", quizId)
     .maybeSingle();
   const { data: roundTemplates } = await admin
@@ -269,12 +270,10 @@ export async function reuseCubeRoomAction(
 
   const { error: settingsError } = await supabase.from("cube_settings").insert({
     run_id: run.id,
-    cube_size: settingsTemplate.cube_size,
     round_count: settingsTemplate.round_count,
     time_limit_seconds: settingsTemplate.time_limit_seconds,
     correct_points: settingsTemplate.correct_points,
     wrong_points: settingsTemplate.wrong_points,
-    answer_visible_to_presenter: settingsTemplate.answer_visible_to_presenter,
   });
   if (settingsError) {
     return { success: false, error: "큐브게임 설정 저장에 실패했습니다" };

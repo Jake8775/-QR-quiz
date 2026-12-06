@@ -11,9 +11,10 @@ type CubeMode = "MAX" | "MIN";
 // 좋음) so the uncovered projection shapes sit on the left while the
 // right column -- answer-visibility notice, leaderboard, history --
 // stays readable for participants looking over the presenter's
-// shoulder. revealedAnswer is only non-null when the room's
-// answer_visible_to_presenter setting is on (default) or the round has
-// ended -- it is never shown to participants regardless (R4).
+// shoulder. revealedAnswer is only non-null once the round has ended
+// (ROUND_FINISHED) -- unconditionally hidden before that, same as
+// math-tower/devils-plan, and never shown to participants regardless
+// (R4).
 export function CubeProgressDashboard({
   currentRoundIndex,
   roundCount,
@@ -26,7 +27,6 @@ export function CubeProgressDashboard({
   attemptHistory,
   standings,
   revealedAnswer,
-  answerVisibleToPresenter,
   onForceNextRound,
   submitting,
 }: {
@@ -41,7 +41,6 @@ export function CubeProgressDashboard({
   attemptHistory: CubeAttemptRow[];
   standings: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   revealedAnswer: number | null;
-  answerVisibleToPresenter: boolean;
   onForceNextRound: () => void;
   submitting: boolean;
 }) {
@@ -137,11 +136,11 @@ export function CubeProgressDashboard({
         </div>
 
         <div className="flex flex-col gap-4">
-          <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
-            {answerVisibleToPresenter
-              ? "진행자 화면에만 정답이 표시됩니다 — 참가자에게는 보이지 않습니다"
-              : "정답은 비공개입니다 — 참가자가 맞히거나 라운드가 끝나야 공개됩니다"}
-          </p>
+          {!roundOver && (
+            <p className="rounded-md bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-700">
+              정답은 비공개입니다 — 참가자가 맞히거나 라운드가 끝나야 공개됩니다
+            </p>
+          )}
 
           <div>
             <p className="mb-2 text-base font-medium text-zinc-500">현재 순위 (상위 4명)</p>
