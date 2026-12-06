@@ -71,7 +71,7 @@ export function ResultView({
             </p>
 
             {nextAuthoringGroup && (
-              <p className="mt-2 text-center text-sm text-zinc-400">
+              <p className="mt-2 text-center text-lg font-medium text-zinc-600">
                 다음: {nextAuthoringGroup.name} 출제 -{" "}
                 {nextAuthoringGroup.members.join(", ")}
               </p>

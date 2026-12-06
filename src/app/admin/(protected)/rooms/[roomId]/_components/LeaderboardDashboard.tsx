@@ -54,7 +54,7 @@ export function LeaderboardDashboard({
         이번 라운드 순위
       </h2>
       {nextAuthoringGroup && (
-        <p className="mb-4 text-sm text-zinc-400">
+        <p className="mb-4 text-lg font-medium text-zinc-600">
           다음: {nextAuthoringGroup.name} 출제 -{" "}
           {nextAuthoringGroup.members.join(", ")}
         </p>

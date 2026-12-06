@@ -129,7 +129,7 @@ export function QuestionDashboard({
           문제 {currentQuestionIndex + 1} / {totalQuestions}
         </p>
         {authoringGroup && (
-          <p className="text-sm text-zinc-400">
+          <p className="text-lg font-medium text-zinc-600">
             출제: {authoringGroup.name} - {authoringGroup.members.join(", ")}
           </p>
         )}
