@@ -204,18 +204,45 @@ function collectMatchingCombos(
 }
 
 // Canonical signature for Stage 2 below -- generalizes devils-plan's
-// 3-token sort to N tokens: the leading block's real operator is always
-// hidden from display, so it's normalized to a fixed "+" marker for
-// signature purposes; every other slot keeps its real stored operator.
-// Sorting the tokens makes the signature independent of which physical
-// block ended up leading, which is what catches reordered duplicates
-// that Stage 1 (pure index-set matching) cannot.
+// segment-based signature (see its generateRound.ts for the full
+// rationale) to N blocks instead of a fixed 3. Splits the chain into
+// +/- -delimited segments, and within each segment tracks multiplied
+// numbers and divided numbers as two SEPARATE sorted multisets (÷ isn't
+// commutative, so "6/3" and "3/6" must stay distinct, but a chain of
+// only */÷ equals (product of numerators)/(product of denominators)
+// regardless of application order, so "6*5-7" and "5*6-7", or
+// "8*4/2" and "8/2*4", correctly merge into one answer -- R: 6x5-7이랑
+// 5x6-7이 개별정답으로 인정되는 버그). The leading block's own operator is
+// still always treated as "+" (its real stored operator is hidden from
+// display by buildExpression).
 function canonicalSignature(blocks: Block[], blockIndices: number[]): string {
-  const tokens = blockIndices.map((index, position) => {
-    const block = blocks[index];
-    return position === 0 ? `+${block.number}` : `${block.operator}${block.number}`;
-  });
-  return tokens.slice().sort().join("|");
+  const segments: { sign: "+" | "-"; numerator: number[]; denominator: number[] }[] = [];
+  let current: { sign: "+" | "-"; numerator: number[]; denominator: number[] } = {
+    sign: "+",
+    numerator: [blocks[blockIndices[0]].number],
+    denominator: [],
+  };
+  for (let p = 1; p < blockIndices.length; p++) {
+    const block = blocks[blockIndices[p]];
+    if (block.operator === "+" || block.operator === "-") {
+      segments.push(current);
+      current = { sign: block.operator, numerator: [block.number], denominator: [] };
+    } else if (block.operator === "*") {
+      current.numerator.push(block.number);
+    } else {
+      current.denominator.push(block.number);
+    }
+  }
+  segments.push(current);
+
+  const segmentTokens = segments.map(
+    (seg) =>
+      `${seg.sign}${seg.numerator.slice().sort((a, b) => a - b).join(",")}/${seg.denominator
+        .slice()
+        .sort((a, b) => a - b)
+        .join(",")}`,
+  );
+  return segmentTokens.sort().join("|");
 }
 
 // Two-stage grouping, generalizing devils-plan's physical-cell-set ->

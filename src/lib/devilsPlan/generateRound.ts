@@ -111,30 +111,61 @@ function findTargetNumber(combos: Combo[]): number | null {
   return best;
 }
 
-// Canonical signature for Stage 2 below: the leading cell's own
-// operator is ALWAYS dropped/hidden from the display (buildExpression
-// never writes it), so for the purpose of recognizing "just reordered"
-// duplicates, the leading slot's real operator is irrelevant and is
-// normalized to a fixed "+" marker -- only its number matters. The two
-// non-leading slots keep their real stored operators (they ARE shown).
-// Sorting the three resulting tokens makes the signature independent of
-// which slot ended up leading. This is what catches the case the user
-// flagged that cell-index-based grouping structurally cannot: "2+6+1"
-// and "6+1+2" can come from two DIFFERENT physical "2" cells (one
-// stored as ×2, hidden because it's leading in the first; one stored as
-// +2, shown because it's non-leading in the second) -- different cell
-// indices, so Stage 1 (which only merges literally-the-same 3 cells)
-// never sees them as related, but they are the same answer by the
-// user's rule (순서만 바꿔서 같은 정답이 되는 경우는 복수정답 허용 안 함,
-// regardless of which physical cell happened to hold which number).
+// Canonical signature for Stage 2 below -- two expressions are "the same
+// answer" if they're algebraically equal under +/- commutativity (segment
+// order doesn't matter) AND */÷ commutativity WITHIN a segment (e.g.
+// "6*5-7" and "5*6-7" are both "(6×5)-7" -- R: 6x5-7이랑 5x6-7이
+// 개별정답으로 인정되는 버그). ÷ is NOT commutative (6/3 != 3/6), so a
+// segment's multiplied numbers and divided numbers are tracked as two
+// SEPARATE sorted multisets, not pooled together -- this also correctly
+// merges chain-reassociations like "8*4/2" and "8/2*4" (same value: both
+// are 4*8/2), which is mathematically sound since a chain of only */÷
+// equals (product of all numerator terms) / (product of all denominator
+// terms) regardless of application order.
+//
+// This generalizes the old leading-cell-only version (which merely
+// dropped the leading slot's operator to a fixed "+" and sorted 3 fixed
+// tokens) -- that version only caught "which cell is leading" swaps, not
+// "which operand is on which side of a commutative operator" swaps. The
+// leading cell's own operator is still always treated as "+" here (its
+// real stored operator is discarded/hidden from display by
+// buildExpression, matching the old rationale), since whichever cell the
+// player clicks first never shows its own operator.
+function splitIntoSegments(
+  terms: Term[],
+  cellIndices: readonly number[],
+): { sign: "+" | "-"; numerator: number[]; denominator: number[] }[] {
+  const segments: { sign: "+" | "-"; numerator: number[]; denominator: number[] }[] = [];
+  let current: { sign: "+" | "-"; numerator: number[]; denominator: number[] } = {
+    sign: "+",
+    numerator: [terms[cellIndices[0]].number],
+    denominator: [],
+  };
+  for (let p = 1; p < cellIndices.length; p++) {
+    const term = terms[cellIndices[p]];
+    if (term.operator === "+" || term.operator === "-") {
+      segments.push(current);
+      current = { sign: term.operator, numerator: [term.number], denominator: [] };
+    } else if (term.operator === "*") {
+      current.numerator.push(term.number);
+    } else {
+      current.denominator.push(term.number);
+    }
+  }
+  segments.push(current);
+  return segments;
+}
+
 function canonicalSignature(terms: Term[], cellIndices: [number, number, number]): string {
-  const [i, j, k] = cellIndices;
-  const tokens = [
-    `+${terms[i].number}`,
-    `${terms[j].operator}${terms[j].number}`,
-    `${terms[k].operator}${terms[k].number}`,
-  ];
-  return tokens.sort().join("|");
+  const segments = splitIntoSegments(terms, cellIndices);
+  const segmentTokens = segments.map(
+    (seg) =>
+      `${seg.sign}${seg.numerator.slice().sort((a, b) => a - b).join(",")}/${seg.denominator
+        .slice()
+        .sort((a, b) => a - b)
+        .join(",")}`,
+  );
+  return segmentTokens.sort().join("|");
 }
 
 // Two-stage grouping:
