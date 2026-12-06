@@ -45,8 +45,13 @@ export function DevilsPlanLiveGrid({
                   : "border-zinc-300 bg-white text-zinc-900"
             }`}
           >
+            {/* Every cell keeps its own operator -- which cell was
+                leading (operator dropped) depends on which one the
+                PARTICIPANT clicked first, not on array index 0 (same
+                fix as DevilsPlanGridPreview's identical bug, R: 좌측위가
+                10인데 +10이 맞는거아냐). */}
             <span>
-              {index !== 0 && <span className="text-zinc-500">{displayOperator(term.operator)}</span>}
+              <span className="text-zinc-500">{displayOperator(term.operator)}</span>
               {term.number}
             </span>
           </div>

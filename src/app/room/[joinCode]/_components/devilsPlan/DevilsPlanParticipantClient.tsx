@@ -13,6 +13,12 @@ import { DevilsPlanRevealedAnswersList } from "@/components/devilsPlan/DevilsPla
 import { getAttemptBackgroundState, ATTEMPT_BACKGROUND_CLASS } from "@/lib/participantBackground";
 import { DevilsPlanAttemptBanner } from "./DevilsPlanAttemptBanner";
 import { DevilsPlanWinnerBanner } from "./DevilsPlanWinnerBanner";
+// Presenter-only component by directory, but a plain read-only React
+// component -- reused here so the participant screen shows the SAME
+// green/blue-highlighted 3x3 grid once ROUND_FINISHED, instead of the
+// grid just disappearing (R: 참가자 개인화면에도 3x3 그림을 라운드 종료
+// 후 다시 보여주고 색 구분해야 한다).
+import { DevilsPlanLiveGrid } from "@/app/admin/(protected)/rooms/[roomId]/_components/devilsPlan/DevilsPlanLiveGrid";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const POLL_INTERVAL_MS = 2_500;
@@ -39,7 +45,7 @@ type DevilsPlanStateResponse = {
     cellIndexOptions: number[][];
     foundByNickname: string | null;
   }[];
-  unsolvedCombos: { displayExpression: string }[];
+  unsolvedCombos: { displayExpression: string; cellIndexOptions: number[][] }[];
   attemptHistory: DevilsPlanAttemptRow[];
   standings?: { participantId: string; nickname: string; totalPoints: number; rank: number }[];
   finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
@@ -195,6 +201,17 @@ export function DevilsPlanParticipantClient({
             <p className="text-base font-semibold text-zinc-900">라운드 종료</p>
             <p className="text-sm text-zinc-500">진행자가 다음으로 넘어가면 이어서 진행됩니다.</p>
           </div>
+        )}
+        {/* 라운드 종료 후엔 선택용 DevilsPlanGrid(DevilsPlanAttemptBanner
+            내부) 대신 읍기 전용 하이라이트 그리드를 보여준다 -- 라운드
+            진행 중엔 선택 그리드가 그 역할을 한다 (R: 참가자 화면에도
+            3x3 그림을 라운드 종료 후 다시 보여줘야 함). */}
+        {data.roundStatus === "ROUND_FINISHED" && (
+          <DevilsPlanLiveGrid
+            terms={data.terms}
+            revealedCellSets={data.revealedCombos.flatMap((c) => c.cellIndexOptions)}
+            unsolvedCellSets={data.unsolvedCombos.flatMap((c) => c.cellIndexOptions)}
+          />
         )}
         {data.roundStatus === "ROUND_FINISHED" && data.unsolvedCombos.length > 0 && (
           <div className="w-full rounded-md border border-blue-200 bg-blue-50 px-4 py-3">
