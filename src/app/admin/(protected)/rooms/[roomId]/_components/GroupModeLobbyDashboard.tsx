@@ -79,6 +79,8 @@ export function GroupModeLobbyDashboard({
   insufficientGroups: boolean;
 }) {
   const [busyGroupId, setBusyGroupId] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState<"confirm" | "unconfirm" | null>(null);
+  const [bulkError, setBulkError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<GroupData | null>(null);
   const [moveTarget, setMoveTarget] = useState<{ member: GroupMember; fromGroup: GroupData } | null>(
     null,
@@ -114,6 +116,40 @@ export function GroupModeLobbyDashboard({
     } finally {
       setBusyGroupId(null);
     }
+  }
+
+  // Bulk confirm/unconfirm: reuses the exact same per-group
+  // confirm/unconfirm routes callGroupAction already calls (so the
+  // status/version/run-status guards aren't duplicated), just looping
+  // over every eligible group sequentially and refetching once at the
+  // end instead of once per group (R: 일괄 승인/취소 버튼). A group that
+  // flips state mid-loop (e.g. a member edits and resubmits while this
+  // is running) simply has its individual call fail with whatever error
+  // that route already returns -- the loop keeps going for the rest and
+  // reports the count that failed, rather than aborting everything.
+  async function handleBulkAction(action: "confirm" | "unconfirm") {
+    const targetStatus = action === "confirm" ? "SUBMITTED" : "CONFIRMED";
+    const targets = groups.filter((g) => g.status === targetStatus);
+    if (targets.length === 0) return;
+
+    setBulkBusy(action);
+    setBulkError(null);
+    let failureCount = 0;
+    for (const group of targets) {
+      try {
+        const res = await fetch(`/api/admin/rooms/${roomId}/groups/${group.id}/${action}`, {
+          method: "POST",
+        });
+        if (!res.ok) failureCount++;
+      } catch {
+        failureCount++;
+      }
+    }
+    if (failureCount > 0) {
+      setBulkError(`${failureCount}개 조 처리에 실패했습니다. 다시 시도해주세요`);
+    }
+    await onChanged();
+    setBulkBusy(null);
   }
 
   async function handleForceReleaseLock(group: GroupData, slotId: string) {
@@ -215,9 +251,45 @@ export function GroupModeLobbyDashboard({
   }
 
   const unconfirmedGroups = groups.filter((g) => g.status !== "CONFIRMED");
+  // Submitted/confirmed counts drive both the bulk buttons' enabled
+  // state and the "모두 승인됨" notice -- R: 최소 1명(1조) 이상 제출했을
+  // 경우에만 일괄 승인 활성화, 1명(1조) 이상 확정된 경우에만 일괄 취소
+  // 활성화. allConfirmed (server-computed: every POPULATED group is
+  // CONFIRMED) is reused for the "모두 승인 완료" notice rather than
+  // re-deriving it here, so it stays consistent with the same gate
+  // "게임 시작" already uses.
+  const submittedCount = groups.filter((g) => g.status === "SUBMITTED").length;
+  const confirmedCount = groups.filter((g) => g.status === "CONFIRMED").length;
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={submittedCount === 0 || bulkBusy !== null}
+          onClick={() => handleBulkAction("confirm")}
+          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
+        >
+          {bulkBusy === "confirm" ? "일괄 승인 중..." : "일괄 승인"}
+        </button>
+        <button
+          type="button"
+          disabled={confirmedCount === 0 || bulkBusy !== null}
+          onClick={() => handleBulkAction("unconfirm")}
+          className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50"
+        >
+          {bulkBusy === "unconfirm" ? "일괄 취소 중..." : "일괄 취소"}
+        </button>
+      </div>
+      {bulkError && <p className="text-sm text-red-600">{bulkError}</p>}
+      {allConfirmed && (
+        <p className="text-sm font-medium text-green-700">
+          {hideGroupMechanics
+            ? "모든 참가자의 문제가 승인되었습니다"
+            : "모든 조의 문제가 승인되었습니다"}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {groups.map((group) => {
           const busy = busyGroupId === group.id;
