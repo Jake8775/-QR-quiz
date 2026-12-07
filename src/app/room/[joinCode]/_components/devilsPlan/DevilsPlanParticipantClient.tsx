@@ -8,7 +8,6 @@ import {
   DevilsPlanHistoryTable,
   type DevilsPlanAttemptRow,
 } from "@/components/devilsPlan/DevilsPlanHistoryTable";
-import { DevilsPlanLiveLeaderboard } from "@/components/devilsPlan/DevilsPlanLiveLeaderboard";
 import { DevilsPlanRevealedAnswersList } from "@/components/devilsPlan/DevilsPlanRevealedAnswersList";
 import { getAttemptBackgroundState, ATTEMPT_BACKGROUND_CLASS } from "@/lib/participantBackground";
 import { DevilsPlanAttemptBanner } from "./DevilsPlanAttemptBanner";
@@ -195,7 +194,6 @@ export function DevilsPlanParticipantClient({
             맞춤
           </p>
         </div>
-        {data.standings && <DevilsPlanLiveLeaderboard standings={data.standings} />}
         {data.roundStatus === "ROUND_FINISHED" && (
           <div className="flex flex-col items-center gap-1">
             <p className="text-base font-semibold text-zinc-900">라운드 종료</p>

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { MathTowerHistoryTable, type MathTowerAttemptRow } from "@/components/mathTower/MathTowerHistoryTable";
-import { MathTowerLiveLeaderboard } from "@/components/mathTower/MathTowerLiveLeaderboard";
 import { MathTowerRevealedAnswersList } from "@/components/mathTower/MathTowerRevealedAnswersList";
 import { MathTowerAttemptBanner } from "./MathTowerAttemptBanner";
 import { MathTowerWinnerBanner } from "./MathTowerWinnerBanner";
@@ -196,10 +195,6 @@ export function MathTowerParticipantClient({
 
         {data.roundStatus === "OPEN" && (
           <CountdownTimer expiresAt={deadline} timeLimitSeconds={data.timeLimitSeconds} />
-        )}
-
-        {!data.isTeamMode && data.standings && (
-          <MathTowerLiveLeaderboard standings={data.standings} />
         )}
 
         {data.roundStatus === "ROUND_FINISHED" && (
