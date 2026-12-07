@@ -22,7 +22,7 @@ export function MathTowerTeamWinnerBoard({ teamTotals }: { teamTotals: MathTower
         <p className="text-lg text-yellow-700">{topPoints}점</p>
       </div>
 
-      <div className="w-full max-w-xl">
+      <div className="w-full max-w-2xl">
         <p className="mb-2 text-center text-sm font-medium text-zinc-500">팀 순위</p>
         <MathTowerTeamLeaderboard teamTotals={teamTotals} large />
       </div>

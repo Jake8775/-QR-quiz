@@ -374,7 +374,7 @@ export function LobbyClient({
         </h2>
         <div
           className={`w-full ${
-            data.groupScores ? "grid max-w-5xl grid-cols-1 gap-8 lg:grid-cols-2" : "max-w-2xl"
+            data.groupScores ? "grid max-w-6xl grid-cols-1 gap-8 lg:grid-cols-2" : "max-w-3xl"
           }`}
         >
           <div className="flex flex-col gap-2">

@@ -38,7 +38,7 @@ export function BaseballWinnerBoard({
         <p className="text-lg text-yellow-700">{topWins}라운드 승리</p>
       </div>
 
-      <div className={teamScores ? "grid w-full max-w-4xl grid-cols-1 gap-8 lg:grid-cols-2" : "w-full max-w-md"}>
+      <div className={teamScores ? "grid w-full max-w-5xl grid-cols-1 gap-8 lg:grid-cols-2" : "w-full max-w-lg"}>
         <div className="flex flex-col gap-2">
           {teamScores && (
             <p className="text-center text-sm font-medium text-zinc-500">개인 순위</p>

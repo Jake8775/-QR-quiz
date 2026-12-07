@@ -23,7 +23,7 @@ export function MathTowerWinnerBoard({
         <p className="text-lg text-yellow-700">{topPoints}점</p>
       </div>
 
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-lg">
         <p className="mb-2 text-center text-sm font-medium text-zinc-500">전체 순위</p>
         <MathTowerStandingsList standings={standings} />
       </div>
