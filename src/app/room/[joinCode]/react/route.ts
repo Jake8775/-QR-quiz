@@ -4,7 +4,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { reactionEmojiSchema } from "@/lib/reactions";
 
 const PARTICIPANT_COOKIE = "qz_participant";
-const MIN_INTERVAL_MS = 350;
+// 2s cooldown per participant across ALL emoji (not per-emoji) -- R:
+// 참가자가 이모티콘 한 번 보내면 일정 시간은 다른 이모티콘도 못 보내게.
+// Keeps 24-participant events from spamming enough reactions to add
+// meaningful DB load during a live event, while staying short enough
+// that the reaction bar still feels responsive.
+const MIN_INTERVAL_MS = 2_000;
 
 // Lives under /room/[joinCode]/react (not /api/room/...) -- same cookie
 // path-scope requirement as heartbeat/route.ts and answer/route.ts.
