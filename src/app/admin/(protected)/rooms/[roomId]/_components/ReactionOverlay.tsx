@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
+
+const POLL_INTERVAL_MS = 1_000;
+const POLL_JITTER_MS = 150;
 
 type FloatingReaction = {
   id: string;
@@ -56,10 +60,10 @@ export function ReactionOverlay({ roomId }: { roomId: string }) {
     }
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const stopPolling = startJitteredPolling(poll, POLL_INTERVAL_MS, POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [roomId]);
 

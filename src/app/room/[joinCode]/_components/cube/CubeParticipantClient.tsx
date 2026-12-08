@@ -8,9 +8,12 @@ import { getAttemptBackgroundState, ATTEMPT_BACKGROUND_CLASS } from "@/lib/parti
 import { CubeAttemptBanner } from "./CubeAttemptBanner";
 import { CubeProjectionView } from "./CubeProjectionView";
 import { CubeWinnerBanner } from "./CubeWinnerBanner";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
+const HEARTBEAT_JITTER_MS = 1_500;
 const POLL_INTERVAL_MS = 2_500;
+const POLL_JITTER_MS = 400;
 
 type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
 type RoundStatus = "OPEN" | "CLAIMED" | "ROUND_FINISHED" | "GAME_FINISHED";
@@ -71,18 +74,20 @@ export function CubeParticipantClient({
     pollRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, POLL_INTERVAL_MS);
+    const stopPolling = startJitteredPolling(poll, POLL_INTERVAL_MS, POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [joinCode]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      fetch(`/room/${joinCode}/heartbeat`, { method: "POST" }).catch(() => {});
-    }, HEARTBEAT_INTERVAL_MS);
-    return () => clearInterval(interval);
+    const stopHeartbeat = startJitteredPolling(
+      () => fetch(`/room/${joinCode}/heartbeat`, { method: "POST" }).catch(() => {}),
+      HEARTBEAT_INTERVAL_MS,
+      HEARTBEAT_JITTER_MS,
+    );
+    return stopHeartbeat;
   }, [joinCode]);
 
   // submitting is cleared from inside poll() above (batched with that

@@ -72,42 +72,45 @@ export async function GET(
     currentQuestion.source_group_id &&
       currentQuestion.source_group_id === participant.group_id,
   );
-  let authoringGroup: { name: string; members: string[] } | undefined;
-  if (currentQuestion.source_group_id) {
-    const { data: authorGroup } = await admin
-      .from("groups")
-      .select("name, member_snapshot")
-      .eq("id", currentQuestion.source_group_id)
-      .maybeSingle();
-    if (authorGroup) {
-      authoringGroup = {
-        name: authorGroup.name,
-        members: memberNicknames(authorGroup.member_snapshot),
-      };
-    }
-  }
 
-  const { data: options } = await admin
-    .from("run_options")
-    .select("id, option_text, order_index")
-    .eq("run_question_id", currentQuestion.id)
-    .order("order_index", { ascending: true });
+  // authorGroup (conditional)/options/myAnswer/state each only depend on
+  // currentQuestion.id/run.id/participant.id -- safe to run concurrently.
+  // state is fetched unconditionally (even outside QUESTION_OPEN) since
+  // it's cheap and keeps this batch simple, same precedent as the
+  // presenter-side run-status route.
+  const [{ data: authorGroup }, { data: options }, { data: myAnswer }, { data: state }] =
+    await Promise.all([
+      currentQuestion.source_group_id
+        ? admin
+            .from("groups")
+            .select("name, member_snapshot")
+            .eq("id", currentQuestion.source_group_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      admin
+        .from("run_options")
+        .select("id, option_text, order_index")
+        .eq("run_question_id", currentQuestion.id)
+        .order("order_index", { ascending: true }),
+      admin
+        .from("answers")
+        .select("selected_option_id, is_correct, awarded_points")
+        .eq("run_question_id", currentQuestion.id)
+        .eq("participant_id", participant.id)
+        .maybeSingle(),
+      admin
+        .from("run_question_states")
+        .select("closes_at")
+        .eq("run_id", run.id)
+        .eq("run_question_id", currentQuestion.id)
+        .maybeSingle(),
+    ]);
 
-  const { data: myAnswer } = await admin
-    .from("answers")
-    .select("selected_option_id, is_correct, awarded_points")
-    .eq("run_question_id", currentQuestion.id)
-    .eq("participant_id", participant.id)
-    .maybeSingle();
+  const authoringGroup: { name: string; members: string[] } | undefined = authorGroup
+    ? { name: authorGroup.name, members: memberNicknames(authorGroup.member_snapshot) }
+    : undefined;
 
   if (run.status === "QUESTION_OPEN") {
-    const { data: state } = await admin
-      .from("run_question_states")
-      .select("closes_at")
-      .eq("run_id", run.id)
-      .eq("run_question_id", currentQuestion.id)
-      .maybeSingle();
-
     return NextResponse.json({
       status: "QUESTION_OPEN",
       question: {
@@ -124,43 +127,49 @@ export async function GET(
 
   // LEADERBOARD / FINISHED: reveal the correct option + this round's and
   // overall results.
-  const { data: answerKey } = await admin
-    .from("run_answer_keys")
-    .select("correct_option_id")
-    .eq("run_question_id", currentQuestion.id)
-    .maybeSingle();
-
-  const leaderboard = await buildLeaderboard(admin, run.id);
-  const myRank = leaderboard.findIndex(
-    (row) => row.participantId === participant.id,
-  );
 
   // D3: on a group's LAST question's result screen, announce which
   // group is up next (same lookahead as the presenter's run-status
   // route) -- undefined when there's no next question, or the next one
-  // shares this question's author group.
-  let nextAuthoringGroup: { name: string; members: string[] } | undefined;
-  if (currentQuestion.source_group_id) {
+  // shares this question's author group. Takes runId/currentIndex/
+  // sourceGroupId as params (not a closure) so it can run inside the
+  // same Promise.all as the independent answerKey/leaderboard reads
+  // below.
+  async function resolveNextAuthoringGroup(
+    runId: string,
+    currentIndex: number,
+    sourceGroupId: string | null,
+  ): Promise<{ name: string; members: string[] } | undefined> {
+    if (!sourceGroupId) return undefined;
     const { data: nextQuestion } = await admin
       .from("run_questions")
       .select("source_group_id")
-      .eq("run_id", run.id)
-      .eq("order_index", run.current_question_index + 1)
+      .eq("run_id", runId)
+      .eq("order_index", currentIndex + 1)
       .maybeSingle();
-    if (nextQuestion && nextQuestion.source_group_id !== currentQuestion.source_group_id) {
-      const { data: nextGroup } = await admin
-        .from("groups")
-        .select("name, member_snapshot")
-        .eq("id", nextQuestion.source_group_id)
-        .maybeSingle();
-      if (nextGroup) {
-        nextAuthoringGroup = {
-          name: nextGroup.name,
-          members: memberNicknames(nextGroup.member_snapshot),
-        };
-      }
+    if (!nextQuestion || nextQuestion.source_group_id === sourceGroupId) {
+      return undefined;
     }
+    const { data: nextGroup } = await admin
+      .from("groups")
+      .select("name, member_snapshot")
+      .eq("id", nextQuestion.source_group_id)
+      .maybeSingle();
+    return nextGroup
+      ? { name: nextGroup.name, members: memberNicknames(nextGroup.member_snapshot) }
+      : undefined;
   }
+
+  // answerKey/leaderboard/nextAuthoringGroup are mutually independent --
+  // safe to run concurrently.
+  const [{ data: answerKey }, leaderboard, nextAuthoringGroup] = await Promise.all([
+    admin.from("run_answer_keys").select("correct_option_id").eq("run_question_id", currentQuestion.id).maybeSingle(),
+    buildLeaderboard(admin, run.id),
+    resolveNextAuthoringGroup(run.id, run.current_question_index, currentQuestion.source_group_id),
+  ]);
+  const myRank = leaderboard.findIndex(
+    (row) => row.participantId === participant.id,
+  );
 
   return NextResponse.json({
     status: run.status,
@@ -189,14 +198,12 @@ async function buildLeaderboard(
   admin: ReturnType<typeof createAdminClient>,
   runId: string,
 ) {
-  const { data: participants } = await admin
-    .from("participants")
-    .select("id, nickname")
-    .eq("run_id", runId);
-  const { data: answers } = await admin
-    .from("answers")
-    .select("participant_id, awarded_points")
-    .eq("run_id", runId);
+  // participants/answers each only depend on runId -- safe to run
+  // concurrently.
+  const [{ data: participants }, { data: answers }] = await Promise.all([
+    admin.from("participants").select("id, nickname").eq("run_id", runId),
+    admin.from("answers").select("participant_id, awarded_points").eq("run_id", runId),
+  ]);
 
   const totals = new Map<string, number>();
   for (const p of participants ?? []) totals.set(p.id, 0);

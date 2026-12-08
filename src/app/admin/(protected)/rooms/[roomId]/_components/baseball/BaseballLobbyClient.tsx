@@ -10,6 +10,10 @@ import { BaseballWinnerBoard } from "./BaseballWinnerBoard";
 import { BaseballHelpExample, BASEBALL_HELP_TEXT } from "./BaseballHelpContent";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import type { BaseballGuessRow } from "@/components/baseball/BaseballHistoryTable";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
+
+const STATUS_POLL_INTERVAL_MS = 1_000;
+const STATUS_POLL_JITTER_MS = 150;
 
 type Participant = { id: string; nickname: string; online: boolean; seatNumber: number | null };
 type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
@@ -114,10 +118,10 @@ export function BaseballLobbyClient({
     pollRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const stopPolling = startJitteredPolling(poll, STATUS_POLL_INTERVAL_MS, STATUS_POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [roomId]);
 
@@ -141,10 +145,10 @@ export function BaseballLobbyClient({
     pollGroupsRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const stopPolling = startJitteredPolling(poll, STATUS_POLL_INTERVAL_MS, STATUS_POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [roomId, data?.isTeamMode, data?.status]);
 

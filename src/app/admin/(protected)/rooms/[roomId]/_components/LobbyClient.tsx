@@ -10,6 +10,10 @@ import { GroupModeLobbyDashboard } from "./GroupModeLobbyDashboard";
 import { GroupRankingList } from "./GroupRankingList";
 import { GameEndActions } from "./GameEndActions";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
+
+const STATUS_POLL_INTERVAL_MS = 1_000;
+const STATUS_POLL_JITTER_MS = 150;
 
 type Participant = { id: string; nickname: string; online: boolean };
 type RunStatus =
@@ -132,10 +136,10 @@ export function LobbyClient({
     pollRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const stopPolling = startJitteredPolling(poll, STATUS_POLL_INTERVAL_MS, STATUS_POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [roomId]);
 
@@ -165,10 +169,10 @@ export function LobbyClient({
     pollGroupsRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const stopPolling = startJitteredPolling(poll, STATUS_POLL_INTERVAL_MS, STATUS_POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [roomId, data?.mode, data?.status, data?.isTeamMode]);
 

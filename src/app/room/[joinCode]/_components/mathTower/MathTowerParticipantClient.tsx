@@ -13,9 +13,12 @@ import { MathTowerTeamWinnerBanner } from "./MathTowerTeamWinnerBanner";
 // 파란=내가 못맞춤) once ROUND_FINISHED instead of just disappearing
 // (R: 수식의탑도 블록을 라운드 종료 후 다시 보여줘야 된다).
 import { MathTowerLiveBlocks } from "@/app/admin/(protected)/rooms/[roomId]/_components/mathTower/MathTowerLiveBlocks";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
+const HEARTBEAT_JITTER_MS = 1_500;
 const POLL_INTERVAL_MS = 2_500;
+const POLL_JITTER_MS = 400;
 
 type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
 type RoundStatus = "OPEN" | "ROUND_FINISHED" | "GAME_FINISHED";
@@ -84,18 +87,20 @@ export function MathTowerParticipantClient({
     pollRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, POLL_INTERVAL_MS);
+    const stopPolling = startJitteredPolling(poll, POLL_INTERVAL_MS, POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [joinCode]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      fetch(`/room/${joinCode}/heartbeat`, { method: "POST" }).catch(() => {});
-    }, HEARTBEAT_INTERVAL_MS);
-    return () => clearInterval(interval);
+    const stopHeartbeat = startJitteredPolling(
+      () => fetch(`/room/${joinCode}/heartbeat`, { method: "POST" }).catch(() => {}),
+      HEARTBEAT_INTERVAL_MS,
+      HEARTBEAT_JITTER_MS,
+    );
+    return stopHeartbeat;
   }, [joinCode]);
 
   async function handleSubmit(blockIndices: number[]) {

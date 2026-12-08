@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { QuestionCard } from "@/app/admin/(protected)/quizzes/_components/QuestionCard";
 import { questionDraftSchema, type QuestionDraft } from "@/lib/validation/quiz";
 import { slotToDraft } from "@/lib/groupMode/slotDraft";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
+const HEARTBEAT_JITTER_MS = 1_500;
 
 // Mirrors the shape returned by GET /room/[joinCode]/group/workspace --
 // the single source of truth for this shape lives there, this is just
@@ -50,7 +52,7 @@ export function SlotEditorWrapper({
   const [lockVersion, setLockVersion] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const heartbeatRef = useRef<(() => void) | null>(null);
   // Guards against firing multiple lock-acquire requests from rapid
   // keystrokes before the first one's response (and the editingDraft
   // state update it triggers) comes back.
@@ -58,7 +60,7 @@ export function SlotEditorWrapper({
 
   useEffect(() => {
     return () => {
-      if (heartbeatRef.current) clearInterval(heartbeatRef.current);
+      heartbeatRef.current?.();
     };
   }, []);
 
@@ -80,19 +82,23 @@ export function SlotEditorWrapper({
       // before this request resolved -- only fall back to the server
       // snapshot if nothing local exists yet.
       setEditingDraft((current) => current ?? slotToDraft(slot, optionsCount));
-      heartbeatRef.current = setInterval(async () => {
-        const hbRes = await fetch(
-          `/room/${joinCode}/group/slot/${slot.id}/heartbeat`,
-          { method: "POST" },
-        );
-        if (hbRes.ok) {
-          const hbJson = await hbRes.json();
-          setLockVersion(hbJson.lockVersion);
-        }
-        // A failed heartbeat means the lock expired/was stolen -- the
-        // user's typed text stays exactly as-is (draft state is untouched
-        // here), only a save attempt will surface the LOCK_EXPIRED error.
-      }, HEARTBEAT_INTERVAL_MS);
+      heartbeatRef.current = startJitteredPolling(
+        async () => {
+          const hbRes = await fetch(
+            `/room/${joinCode}/group/slot/${slot.id}/heartbeat`,
+            { method: "POST" },
+          );
+          if (hbRes.ok) {
+            const hbJson = await hbRes.json();
+            setLockVersion(hbJson.lockVersion);
+          }
+          // A failed heartbeat means the lock expired/was stolen -- the
+          // user's typed text stays exactly as-is (draft state is untouched
+          // here), only a save attempt will surface the LOCK_EXPIRED error.
+        },
+        HEARTBEAT_INTERVAL_MS,
+        HEARTBEAT_JITTER_MS,
+      );
     } catch {
       setError("네트워크 오류가 발생했습니다");
     } finally {
@@ -102,7 +108,7 @@ export function SlotEditorWrapper({
 
   async function stopEditing(release: boolean) {
     if (heartbeatRef.current) {
-      clearInterval(heartbeatRef.current);
+      heartbeatRef.current();
       heartbeatRef.current = null;
     }
     setEditingDraft(null);

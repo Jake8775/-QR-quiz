@@ -41,11 +41,16 @@ export async function GET(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { data: participants } = await supabase
-    .from("participants")
-    .select("id, nickname, joined_at, last_seen_at")
-    .eq("run_id", room.active_run_id)
-    .order("joined_at", { ascending: true });
+  // participants and the totalQuestions count each only depend on
+  // already-resolved ids (not on each other) -- safe to run concurrently.
+  const [{ data: participants }, { count: totalQuestions }] = await Promise.all([
+    supabase
+      .from("participants")
+      .select("id, nickname, joined_at, last_seen_at")
+      .eq("run_id", room.active_run_id)
+      .order("joined_at", { ascending: true }),
+    supabase.from("run_questions").select("id", { count: "exact", head: true }).eq("run_id", run.id),
+  ]);
 
   const now = Date.now();
   const participantsWithStatus = (participants ?? []).map((p) => ({
@@ -53,11 +58,6 @@ export async function GET(
     nickname: p.nickname,
     online: now - new Date(p.last_seen_at).getTime() < ONLINE_THRESHOLD_MS,
   }));
-
-  const { count: totalQuestions } = await supabase
-    .from("run_questions")
-    .select("id", { count: "exact", head: true })
-    .eq("run_id", run.id);
 
   const base = {
     status: run.status,
@@ -94,10 +94,14 @@ export async function GET(
 
   if (run.status === "LOBBY" || run.status === "FINISHED") {
     if (run.status === "FINISHED") {
-      const leaderboard = usesGroupAwareLeaderboard
-        ? await buildGroupAwareLeaderboard(supabase, run.id)
-        : await buildLeaderboard(supabase, run.id);
-      const groupScores = usesGroupScores ? await buildGroupScores(supabase, run.id) : undefined;
+      // leaderboard and groupScores both only depend on run.id -- safe to
+      // build concurrently.
+      const [leaderboard, groupScores] = await Promise.all([
+        usesGroupAwareLeaderboard
+          ? buildGroupAwareLeaderboard(supabase, run.id)
+          : buildLeaderboard(supabase, run.id),
+        usesGroupScores ? buildGroupScores(supabase, run.id) : Promise.resolve(undefined),
+      ]);
       return NextResponse.json({ ...base, isTeamMode, leaderboard, groupScores });
     }
     return NextResponse.json({ ...base, isTeamMode });
@@ -113,23 +117,37 @@ export async function GET(
     return NextResponse.json(base);
   }
 
+  // authorGroup (conditional)/options/state/submittedCount each only
+  // depend on currentQuestion.id/run.id -- safe to run concurrently.
+  const [{ data: authorGroup }, { data: options }, { data: state }, { count: submittedCount }] =
+    await Promise.all([
+      currentQuestion.source_group_id
+        ? supabase
+            .from("groups")
+            .select("name, member_snapshot")
+            .eq("id", currentQuestion.source_group_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabase
+        .from("run_options")
+        .select("id, option_text, order_index")
+        .eq("run_question_id", currentQuestion.id)
+        .order("order_index", { ascending: true }),
+      supabase
+        .from("run_question_states")
+        .select("opened_at, closes_at, closed_at")
+        .eq("run_id", run.id)
+        .eq("run_question_id", currentQuestion.id)
+        .maybeSingle(),
+      supabase.from("answers").select("id", { count: "exact", head: true }).eq("run_question_id", currentQuestion.id),
+    ]);
+
   // Group mode: every progression screen always shows who authored the
   // current question (8-3). source_group_id is null for every
   // normal-mode row, so this stays undefined there.
-  let authoringGroup: { name: string; members: string[] } | undefined;
-  if (currentQuestion.source_group_id) {
-    const { data: authorGroup } = await supabase
-      .from("groups")
-      .select("name, member_snapshot")
-      .eq("id", currentQuestion.source_group_id)
-      .maybeSingle();
-    if (authorGroup) {
-      authoringGroup = {
-        name: authorGroup.name,
-        members: memberNicknames(authorGroup.member_snapshot),
-      };
-    }
-  }
+  const authoringGroup: { name: string; members: string[] } | undefined = authorGroup
+    ? { name: authorGroup.name, members: memberNicknames(authorGroup.member_snapshot) }
+    : undefined;
 
   // Members of the authoring group can't answer their own question (the
   // answer route's spectator guard blocks them) -- so the "N/M" denominator
@@ -139,24 +157,6 @@ export async function GET(
   // display-only figure.
   const spectatorCount = authoringGroup?.members.length ?? 0;
   const activeParticipantCount = base.count - spectatorCount;
-
-  const { data: options } = await supabase
-    .from("run_options")
-    .select("id, option_text, order_index")
-    .eq("run_question_id", currentQuestion.id)
-    .order("order_index", { ascending: true });
-
-  const { data: state } = await supabase
-    .from("run_question_states")
-    .select("opened_at, closes_at, closed_at")
-    .eq("run_id", run.id)
-    .eq("run_question_id", currentQuestion.id)
-    .maybeSingle();
-
-  const { count: submittedCount } = await supabase
-    .from("answers")
-    .select("id", { count: "exact", head: true })
-    .eq("run_question_id", currentQuestion.id);
 
   if (run.status === "QUESTION_OPEN") {
     return NextResponse.json({
@@ -182,16 +182,12 @@ export async function GET(
   // owning presenter -- only the service-role client can read it.
   // Ownership of currentQuestion was already proven via the RLS read above.
   const admin = createAdminClient();
-  const { data: answerKey } = await admin
-    .from("run_answer_keys")
-    .select("correct_option_id")
-    .eq("run_question_id", currentQuestion.id)
-    .maybeSingle();
-
-  const { data: roundAnswers } = await supabase
-    .from("answers")
-    .select("selected_option_id, is_correct")
-    .eq("run_question_id", currentQuestion.id);
+  // answerKey and roundAnswers each only depend on currentQuestion.id --
+  // safe to run concurrently.
+  const [{ data: answerKey }, { data: roundAnswers }] = await Promise.all([
+    admin.from("run_answer_keys").select("correct_option_id").eq("run_question_id", currentQuestion.id).maybeSingle(),
+    supabase.from("answers").select("selected_option_id, is_correct").eq("run_question_id", currentQuestion.id),
+  ]);
   const correctCount = (roundAnswers ?? []).filter((a) => a.is_correct).length;
 
   if (run.status === "REVEALED") {
@@ -220,38 +216,49 @@ export async function GET(
     });
   }
 
-  const leaderboard = usesGroupAwareLeaderboard
-    ? await buildGroupAwareLeaderboard(supabase, run.id)
-    : await buildLeaderboard(supabase, run.id);
-  const groupScores = usesGroupScores ? await buildGroupScores(supabase, run.id) : undefined;
-
   // D3: on a group's LAST question's result screen, announce which
   // group is up next -- this is the only point where "next group" can
   // be shown without touching quiz_runs.status or run timing, since the
   // next run_questions row's source_group_id is already knowable here by
-  // just reading ahead one order_index.
-  let nextAuthoringGroup: { name: string; members: string[] } | undefined;
-  if (currentQuestion.source_group_id) {
+  // just reading ahead one order_index. Takes runId/currentIndex/
+  // sourceGroupId as params (rather than closing over currentQuestion/run)
+  // since TS can't carry the outer early-return narrowing into a nested
+  // function.
+  async function resolveNextAuthoringGroup(
+    runId: string,
+    currentIndex: number,
+    sourceGroupId: string | null,
+  ): Promise<{ name: string; members: string[] } | undefined> {
+    if (!sourceGroupId) return undefined;
     const { data: nextQuestion } = await supabase
       .from("run_questions")
       .select("source_group_id")
-      .eq("run_id", run.id)
-      .eq("order_index", run.current_question_index + 1)
+      .eq("run_id", runId)
+      .eq("order_index", currentIndex + 1)
       .maybeSingle();
-    if (nextQuestion && nextQuestion.source_group_id !== currentQuestion.source_group_id) {
-      const { data: nextGroup } = await supabase
-        .from("groups")
-        .select("name, member_snapshot")
-        .eq("id", nextQuestion.source_group_id)
-        .maybeSingle();
-      if (nextGroup) {
-        nextAuthoringGroup = {
-          name: nextGroup.name,
-          members: memberNicknames(nextGroup.member_snapshot),
-        };
-      }
+    if (!nextQuestion || nextQuestion.source_group_id === sourceGroupId) {
+      return undefined;
     }
+    const { data: nextGroup } = await supabase
+      .from("groups")
+      .select("name, member_snapshot")
+      .eq("id", nextQuestion.source_group_id)
+      .maybeSingle();
+    return nextGroup
+      ? { name: nextGroup.name, members: memberNicknames(nextGroup.member_snapshot) }
+      : undefined;
   }
+
+  // leaderboard/groupScores (run.id only) and nextAuthoringGroup
+  // (currentQuestion/run.current_question_index only) are mutually
+  // independent -- safe to run concurrently.
+  const [leaderboard, groupScores, nextAuthoringGroup] = await Promise.all([
+    usesGroupAwareLeaderboard
+      ? buildGroupAwareLeaderboard(supabase, run.id)
+      : buildLeaderboard(supabase, run.id),
+    usesGroupScores ? buildGroupScores(supabase, run.id) : Promise.resolve(undefined),
+    resolveNextAuthoringGroup(run.id, run.current_question_index, currentQuestion.source_group_id),
+  ]);
 
   return NextResponse.json({
     ...base,
@@ -276,19 +283,20 @@ async function buildLeaderboard(
   supabase: Awaited<ReturnType<typeof createClient>>,
   runId: string,
 ) {
-  const { data: participants } = await supabase
-    .from("participants")
-    .select("id, nickname")
-    .eq("run_id", runId);
-  const { data: answers } = await supabase
-    .from("answers")
-    .select("participant_id, awarded_points, is_correct")
-    .eq("run_id", runId);
-  const { count: answeredQuestions } = await supabase
-    .from("run_question_states")
-    .select("id", { count: "exact", head: true })
-    .eq("run_id", runId)
-    .not("closed_at", "is", null);
+  // participants/answers/answeredQuestions count each only depend on
+  // runId -- safe to run concurrently.
+  const [{ data: participants }, { data: answers }, { count: answeredQuestions }] = await Promise.all([
+    supabase.from("participants").select("id, nickname").eq("run_id", runId),
+    supabase
+      .from("answers")
+      .select("participant_id, awarded_points, is_correct")
+      .eq("run_id", runId),
+    supabase
+      .from("run_question_states")
+      .select("id", { count: "exact", head: true })
+      .eq("run_id", runId)
+      .not("closed_at", "is", null),
+  ]);
 
   const totals = new Map<string, number>();
   const correctCounts = new Map<string, number>();

@@ -6,6 +6,12 @@ import { ResultView } from "./ResultView";
 import { ReactionBar } from "./ReactionBar";
 import { SpectatorView } from "./SpectatorView";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
+
+const HEARTBEAT_INTERVAL_MS = 15_000;
+const HEARTBEAT_JITTER_MS = 1_500;
+const POLL_INTERVAL_MS = 2_500;
+const POLL_JITTER_MS = 400;
 
 type RunStatus =
   | "LOBBY"
@@ -76,10 +82,10 @@ export function WaitingRoom({
     }
 
     ping();
-    const interval = setInterval(() => ping(), 15000);
+    const stopHeartbeat = startJitteredPolling(() => ping(), HEARTBEAT_INTERVAL_MS, HEARTBEAT_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopHeartbeat();
     };
   }, [joinCode]);
 
@@ -99,10 +105,10 @@ export function WaitingRoom({
     }
 
     poll();
-    const interval = setInterval(poll, 2500);
+    const stopPolling = startJitteredPolling(poll, POLL_INTERVAL_MS, POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [joinCode]);
 

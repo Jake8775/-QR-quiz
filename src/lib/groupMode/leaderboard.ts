@@ -28,23 +28,27 @@ export async function buildGroupAwareLeaderboard(
   supabase: Awaited<ReturnType<typeof createClient>>,
   runId: string,
 ): Promise<GroupAwareLeaderboardRow[]> {
-  const { data: participants } = await supabase
-    .from("participants")
-    .select("id, nickname, group_id")
-    .eq("run_id", runId);
-  const { data: answers } = await supabase
-    .from("answers")
-    .select("participant_id, awarded_points, is_correct")
-    .eq("run_id", runId);
-  const { data: runQuestions } = await supabase
-    .from("run_questions")
-    .select("id, source_group_id")
-    .eq("run_id", runId);
-  const { data: closedStates } = await supabase
-    .from("run_question_states")
-    .select("run_question_id")
-    .eq("run_id", runId)
-    .not("closed_at", "is", null);
+  // participants/answers/runQuestions/closedStates each only depend on
+  // runId (not on each other) -- safe to issue concurrently instead of
+  // one after another.
+  const [
+    { data: participants },
+    { data: answers },
+    { data: runQuestions },
+    { data: closedStates },
+  ] = await Promise.all([
+    supabase.from("participants").select("id, nickname, group_id").eq("run_id", runId),
+    supabase
+      .from("answers")
+      .select("participant_id, awarded_points, is_correct")
+      .eq("run_id", runId),
+    supabase.from("run_questions").select("id, source_group_id").eq("run_id", runId),
+    supabase
+      .from("run_question_states")
+      .select("run_question_id")
+      .eq("run_id", runId)
+      .not("closed_at", "is", null),
+  ]);
 
   const sourceGroupByQuestionId = new Map<string, string | null>();
   for (const q of runQuestions ?? []) {
@@ -89,15 +93,15 @@ export async function buildGroupScores(
   supabase: Awaited<ReturnType<typeof createClient>>,
   runId: string,
 ): Promise<GroupScoreRow[]> {
-  const { data: groups } = await supabase
-    .from("groups")
-    .select("id, name, member_snapshot, created_at")
-    .eq("run_id", runId)
-    .order("created_at", { ascending: true });
-  const { data: answers } = await supabase
-    .from("answers")
-    .select("participant_id, awarded_points")
-    .eq("run_id", runId);
+  // groups/answers each only depend on runId -- safe to run concurrently.
+  const [{ data: groups }, { data: answers }] = await Promise.all([
+    supabase
+      .from("groups")
+      .select("id, name, member_snapshot, created_at")
+      .eq("run_id", runId)
+      .order("created_at", { ascending: true }),
+    supabase.from("answers").select("participant_id, awarded_points").eq("run_id", runId),
+  ]);
 
   const totals = new Map<string, number>();
   for (const a of answers ?? []) {

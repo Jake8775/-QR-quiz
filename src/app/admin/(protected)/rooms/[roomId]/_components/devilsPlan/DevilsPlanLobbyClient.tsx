@@ -10,6 +10,10 @@ import { DevilsPlanWinnerBoard } from "./DevilsPlanWinnerBoard";
 import { DevilsPlanHelpExample, DEVILS_PLAN_HELP_TEXT } from "./DevilsPlanHelpContent";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import type { DevilsPlanAttemptRow } from "@/components/devilsPlan/DevilsPlanHistoryTable";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
+
+const STATUS_POLL_INTERVAL_MS = 1_000;
+const STATUS_POLL_JITTER_MS = 150;
 
 type Participant = { id: string; nickname: string; online: boolean };
 type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
@@ -119,10 +123,10 @@ export function DevilsPlanLobbyClient({
     pollRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const stopPolling = startJitteredPolling(poll, STATUS_POLL_INTERVAL_MS, STATUS_POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [roomId]);
 
@@ -146,10 +150,10 @@ export function DevilsPlanLobbyClient({
     pollGroupsRef.current = poll;
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const stopPolling = startJitteredPolling(poll, STATUS_POLL_INTERVAL_MS, STATUS_POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
   }, [roomId, data?.isTeamMode, data?.status]);
 

@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { isSlotComplete } from "@/lib/groupMode/slotDraft";
 import { SlotEditorWrapper, type SlotData } from "./SlotEditorWrapper";
+import { startJitteredPolling } from "@/lib/jitteredPolling";
+
+const POLL_INTERVAL_MS = 2_000;
+const POLL_JITTER_MS = 250;
 
 type WorkspaceResponse = {
   runStatus: string;
@@ -57,10 +61,10 @@ export function GroupWorkspace({ joinCode }: { joinCode: string }) {
       await poll();
     }
     tick();
-    const interval = setInterval(tick, 2000);
+    const stopPolling = startJitteredPolling(tick, POLL_INTERVAL_MS, POLL_JITTER_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      stopPolling();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joinCode]);
