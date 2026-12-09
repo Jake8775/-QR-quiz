@@ -115,7 +115,10 @@ export async function GET(
       .from("participants")
       .select("id, nickname, group_id, last_seen_at")
       .eq("run_id", run.id)
-      .not("group_id", "is", null),
+      .not("group_id", "is", null)
+      // Kicked members must disappear from every group's roster -- same
+      // invariant as every other participants read in this codebase.
+      .is("removed_at", null),
   ]);
 
   const latestHistoryByGroupId = new Map<string, { comment: string | null; to_status: string }>();

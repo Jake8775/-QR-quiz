@@ -8,6 +8,7 @@ import { GameHelpOverlay, GameHelpToggleButton } from "../GameHelpOverlay";
 import { DevilsPlanProgressDashboard } from "./DevilsPlanProgressDashboard";
 import { DevilsPlanWinnerBoard } from "./DevilsPlanWinnerBoard";
 import { DevilsPlanHelpExample, DEVILS_PLAN_HELP_TEXT } from "./DevilsPlanHelpContent";
+import { KickParticipantModal } from "../KickParticipantModal";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import type { DevilsPlanAttemptRow } from "@/components/devilsPlan/DevilsPlanHistoryTable";
 import { startJitteredPolling } from "@/lib/jitteredPolling";
@@ -99,6 +100,8 @@ export function DevilsPlanLobbyClient({
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [kickTarget, setKickTarget] = useState<Participant | null>(null);
+  const [kickSubmitting, setKickSubmitting] = useState(false);
   const pollRef = useRef<() => Promise<void>>(async () => {});
   const pollGroupsRef = useRef<() => Promise<void>>(async () => {});
 
@@ -172,6 +175,39 @@ export function DevilsPlanLobbyClient({
     } catch {
       setActionError("네트워크 오류가 발생했습니다");
       setSubmitting(false);
+    }
+  }
+
+  async function handleKick({
+    reason,
+    deleteGroupContent,
+  }: {
+    reason: string;
+    deleteGroupContent: boolean;
+  }) {
+    if (!kickTarget) return;
+    setKickSubmitting(true);
+    setActionError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/rooms/${roomId}/participants/${kickTarget.id}/kick`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason, deleteGroupContent }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setActionError(json.error ?? "강퇴에 실패했습니다");
+        return;
+      }
+      setKickTarget(null);
+      await pollRef.current();
+    } catch {
+      setActionError("네트워크 오류가 발생했습니다");
+    } finally {
+      setKickSubmitting(false);
     }
   }
 
@@ -275,7 +311,14 @@ export function DevilsPlanLobbyClient({
                           p.online ? "bg-green-500" : "bg-zinc-300"
                         }`}
                       />
-                      <span className="truncate">{p.nickname}</span>
+                      <span className="flex-1 truncate">{p.nickname}</span>
+                      <button
+                        type="button"
+                        onClick={() => setKickTarget(p)}
+                        className="shrink-0 text-xs text-red-500 underline hover:text-red-700"
+                      >
+                        강퇴
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -341,6 +384,15 @@ export function DevilsPlanLobbyClient({
     <div className="relative min-h-screen overflow-hidden">
       <SafetyBackdrop />
       <div className="relative">{content}</div>
+      {kickTarget && (
+        <KickParticipantModal
+          nickname={kickTarget.nickname}
+          showDeleteGroupContentOption={false}
+          submitting={kickSubmitting}
+          onClose={() => setKickTarget(null)}
+          onConfirm={handleKick}
+        />
+      )}
     </div>
   );
 }

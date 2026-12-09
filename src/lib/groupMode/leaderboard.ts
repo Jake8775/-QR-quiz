@@ -37,7 +37,11 @@ export async function buildGroupAwareLeaderboard(
     { data: runQuestions },
     { data: closedStates },
   ] = await Promise.all([
-    supabase.from("participants").select("id, nickname, group_id").eq("run_id", runId),
+    // Kicked participants must never resurface anywhere -- they're
+    // removed LOBBY-only (before any answers can exist), so this is
+    // purely defensive, but keeps the invariant uniform across every
+    // participants read in this codebase.
+    supabase.from("participants").select("id, nickname, group_id").eq("run_id", runId).is("removed_at", null),
     supabase
       .from("answers")
       .select("participant_id, awarded_points, is_correct")

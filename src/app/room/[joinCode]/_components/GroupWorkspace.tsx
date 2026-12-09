@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { isSlotComplete } from "@/lib/groupMode/slotDraft";
 import { SlotEditorWrapper, type SlotData } from "./SlotEditorWrapper";
+import { KickedNotice } from "./KickedNotice";
 import { startJitteredPolling } from "@/lib/jitteredPolling";
 
 const POLL_INTERVAL_MS = 2_000;
@@ -17,6 +18,8 @@ type WorkspaceResponse = {
   group: { id: string; name: string; status: "DRAFTING" | "SUBMITTED" | "CONFIRMED" };
   rejectionComment: string | null;
   slots: SlotData[];
+  // KICKED only.
+  reason?: string | null;
 };
 
 const STATUS_LABEL: Record<WorkspaceResponse["group"]["status"], string> = {
@@ -38,6 +41,14 @@ export function GroupWorkspace({ joinCode }: { joinCode: string }) {
       const res = await fetch(`/room/${joinCode}/group/workspace`);
       if (!res.ok) return;
       const json = await res.json();
+      // KICKED is rendered right here (not handed off to page.tsx's
+      // server routing like every other non-LOBBY transition below) --
+      // a re-render there would re-resolve the (now soft-deleted) group
+      // membership from scratch and could lose the reason on the way.
+      if (json.runStatus === "KICKED") {
+        setData(json);
+        return;
+      }
       // Once the presenter starts the game, the run leaves LOBBY -- this
       // screen (the group-authoring workspace) has nothing left to show,
       // so hand off to page.tsx's server-side routing (which renders
@@ -97,6 +108,9 @@ export function GroupWorkspace({ joinCode }: { joinCode: string }) {
         <p className="text-sm text-zinc-400">불러오는 중...</p>
       </div>
     );
+  }
+  if (data.runStatus === "KICKED") {
+    return <KickedNotice reason={data.reason ?? null} />;
   }
 
   const readOnly = data.group.status !== "DRAFTING";

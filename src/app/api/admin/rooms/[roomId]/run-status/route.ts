@@ -5,6 +5,16 @@ import { memberNicknames } from "@/lib/groupMode/slotDraft";
 import { buildGroupAwareLeaderboard, buildGroupScores } from "@/lib/groupMode/leaderboard";
 
 const ONLINE_THRESHOLD_MS = 30_000;
+// A participant who closed their tab never gets removed from
+// `participants` (removal is presenter-initiated only, via the kick
+// route) -- but a LOBBY list that keeps showing someone gray-dotted
+// forever makes genuinely-left participants indistinguishable from
+// briefly-reconnecting ones. Purely a LOBBY-display filter: it never
+// touches the DB row, so reconnecting at any time makes them reappear
+// on the very next poll. Deliberately much longer than
+// ONLINE_THRESHOLD_MS (30s) so a normal brief disconnect never flickers
+// someone out of the list.
+const LOBBY_STALE_HIDE_MS = 120_000;
 
 export async function GET(
   request: Request,
@@ -48,6 +58,9 @@ export async function GET(
       .from("participants")
       .select("id, nickname, joined_at, last_seen_at")
       .eq("run_id", room.active_run_id)
+      // Kicked participants must never resurface anywhere -- lobby list,
+      // mid-game denominators, leaderboards.
+      .is("removed_at", null)
       .order("joined_at", { ascending: true }),
     supabase.from("run_questions").select("id", { count: "exact", head: true }).eq("run_id", run.id),
   ]);
@@ -66,6 +79,21 @@ export async function GET(
     totalQuestions: totalQuestions ?? 0,
     participants: participantsWithStatus,
     count: participantsWithStatus.length,
+  };
+  // LOBBY-only view: drops long-gone participants from the list/count a
+  // presenter actually looks at, without touching the DB row or the
+  // `base` figures other statuses rely on for scoring denominators.
+  const lobbyParticipants = (participants ?? [])
+    .filter((p) => now - new Date(p.last_seen_at).getTime() < LOBBY_STALE_HIDE_MS)
+    .map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      online: now - new Date(p.last_seen_at).getTime() < ONLINE_THRESHOLD_MS,
+    }));
+  const lobbyBase = {
+    ...base,
+    participants: lobbyParticipants,
+    count: lobbyParticipants.length,
   };
 
   // GROUP/SOLO both need the per-group-excluded answeredQuestions count
@@ -104,7 +132,7 @@ export async function GET(
       ]);
       return NextResponse.json({ ...base, isTeamMode, leaderboard, groupScores });
     }
-    return NextResponse.json({ ...base, isTeamMode });
+    return NextResponse.json({ ...lobbyBase, isTeamMode });
   }
 
   const { data: currentQuestion } = await supabase

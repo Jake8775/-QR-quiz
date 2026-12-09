@@ -6,6 +6,11 @@ import { buildBaseballFinalStandings } from "@/lib/baseballGame/scoreboard";
 import { buildBaseballTeamScores } from "@/lib/baseballGame/teamScoreboard";
 
 const ONLINE_THRESHOLD_MS = 30_000;
+// LOBBY-display-only filter (see run-status/route.ts's identical
+// constant for the full rationale) -- a closed-tab participant simply
+// disappears from the lobby grid, never from the DB row, and reappears
+// on the very next poll if they reconnect.
+const LOBBY_STALE_HIDE_MS = 120_000;
 
 // Presenter poll, 1s interval (matches run-status/route.ts's cadence).
 // RLS (owner_all on rooms, owner_select on quiz_runs/baseball_* via the
@@ -71,6 +76,9 @@ export async function GET(
     .from("participants")
     .select("id, nickname, last_seen_at, seat_number, joined_at")
     .eq("run_id", runId)
+    // Kicked participants must never resurface anywhere -- lobby list,
+    // seat order, standings.
+    .is("removed_at", null)
     .order("seat_number", { ascending: true, nullsFirst: false })
     .order("joined_at", { ascending: true });
 
@@ -82,6 +90,18 @@ export async function GET(
     online: now - new Date(p.last_seen_at).getTime() < ONLINE_THRESHOLD_MS,
   }));
   const nicknameById = new Map(participantPayload.map((p) => [p.id, p.nickname]));
+  // LOBBY-only display filter -- standings/guessHistory/roundResults
+  // below all resolve nicknames from the FULL nicknameById (a stale-but-
+  // not-removed participant's past guesses must still show their name),
+  // only the lobby grid response itself hides a stale participant.
+  const lobbyParticipantPayload = (participants ?? [])
+    .filter((p) => now - new Date(p.last_seen_at).getTime() < LOBBY_STALE_HIDE_MS)
+    .map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      seatNumber: p.seat_number,
+      online: now - new Date(p.last_seen_at).getTime() < ONLINE_THRESHOLD_MS,
+    }));
 
   // Scoped to the current round only -- guessHistory is a per-round
   // scratch log (R: 2라운드 이상일 때 이전 라운드 시도기록은 CLEAR), not a
@@ -162,7 +182,7 @@ export async function GET(
       roundCount: settings.round_count,
       timeLimitSeconds: settings.time_limit_seconds,
     },
-    participants: participantPayload,
+    participants: run.status === "LOBBY" ? lobbyParticipantPayload : participantPayload,
     currentRoundIndex: state?.current_round_index ?? 0,
     roundStatus: state?.round_status ?? "ROUND_FINISHED",
     currentTurnParticipantId: state?.current_turn_participant_id ?? null,

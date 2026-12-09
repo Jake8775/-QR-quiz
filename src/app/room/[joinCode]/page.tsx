@@ -4,6 +4,7 @@ import { NicknameForm } from "./_components/NicknameForm";
 import { WaitingRoom } from "./_components/WaitingRoom";
 import { GroupJoinFlow } from "./_components/GroupJoinFlow";
 import { GroupWorkspace } from "./_components/GroupWorkspace";
+import { KickedNotice } from "./_components/KickedNotice";
 import { BaseballParticipantClient } from "./_components/baseball/BaseballParticipantClient";
 import { DevilsPlanParticipantClient } from "./_components/devilsPlan/DevilsPlanParticipantClient";
 import { CubeParticipantClient } from "./_components/cube/CubeParticipantClient";
@@ -76,12 +77,20 @@ export default async function RoomPage({
     // joinCode and cross-check, never trust the cookie value alone.
     const { data: participant } = await admin
       .from("participants")
-      .select("nickname, group_id, groups(status)")
+      .select("nickname, group_id, groups(status), removed_at, removed_reason")
       .eq("participant_session_id", sessionId)
       .eq("run_id", room.active_run_id)
       .maybeSingle();
 
     if (participant) {
+      // Checked before every other branch below -- a kicked participant
+      // is still "found" by the lookup above (soft-deleted, not gone),
+      // so without this they'd otherwise fall through into whichever
+      // game/mode screen their stale group_id/nickname still resolves
+      // to.
+      if (participant.removed_at) {
+        return <KickedNotice reason={participant.removed_reason ?? null} />;
+      }
       // Must run before the three MATH_GAME branches below -- a
       // team-mode participant who hasn't picked a team yet needs the
       // PIN picker first, exactly like GROUP/TEAM. Unreachable (always

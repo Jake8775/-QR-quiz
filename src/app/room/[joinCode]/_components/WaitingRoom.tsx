@@ -5,6 +5,7 @@ import { QuestionView } from "./QuestionView";
 import { ResultView } from "./ResultView";
 import { ReactionBar } from "./ReactionBar";
 import { SpectatorView } from "./SpectatorView";
+import { KickedNotice } from "./KickedNotice";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { startJitteredPolling } from "@/lib/jitteredPolling";
 
@@ -18,7 +19,8 @@ type RunStatus =
   | "QUESTION_OPEN"
   | "REVEALED"
   | "LEADERBOARD"
-  | "FINISHED";
+  | "FINISHED"
+  | "KICKED";
 
 type LeaderboardRow = {
   participantId: string;
@@ -49,6 +51,8 @@ type StateResponse = {
   spectator?: boolean;
   authoringGroup?: AuthoringGroup;
   nextAuthoringGroup?: AuthoringGroup;
+  // KICKED only.
+  reason?: string | null;
 };
 
 export function WaitingRoom({
@@ -113,7 +117,9 @@ export function WaitingRoom({
   }, [joinCode]);
 
   let content;
-  if (state?.status === "QUESTION_OPEN" && state.question && state.spectator) {
+  if (state?.status === "KICKED") {
+    content = <KickedNotice reason={state.reason ?? null} />;
+  } else if (state?.status === "QUESTION_OPEN" && state.question && state.spectator) {
     content = (
       <SpectatorView
         key={state.question.id}
@@ -175,7 +181,7 @@ export function WaitingRoom({
   return (
     <div className="flex flex-1 flex-col pb-20">
       {content}
-      <ReactionBar joinCode={joinCode} />
+      {state?.status !== "KICKED" && <ReactionBar joinCode={joinCode} />}
     </div>
   );
 }

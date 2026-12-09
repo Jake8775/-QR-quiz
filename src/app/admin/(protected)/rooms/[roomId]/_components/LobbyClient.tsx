@@ -9,6 +9,7 @@ import { ReactionOverlay } from "./ReactionOverlay";
 import { GroupModeLobbyDashboard } from "./GroupModeLobbyDashboard";
 import { GroupRankingList } from "./GroupRankingList";
 import { GameEndActions } from "./GameEndActions";
+import { KickParticipantModal } from "./KickParticipantModal";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import { startJitteredPolling } from "@/lib/jitteredPolling";
 
@@ -117,6 +118,8 @@ export function LobbyClient({
   const [groupsData, setGroupsData] = useState<GroupsResponse | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [kickTarget, setKickTarget] = useState<Participant | null>(null);
+  const [kickSubmitting, setKickSubmitting] = useState(false);
   const pollRef = useRef<() => Promise<void>>(async () => {});
   const pollGroupsRef = useRef<() => Promise<void>>(async () => {});
 
@@ -196,6 +199,39 @@ export function LobbyClient({
       setActionError("네트워크 오류가 발생했습니다");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleKick({
+    reason,
+    deleteGroupContent,
+  }: {
+    reason: string;
+    deleteGroupContent: boolean;
+  }) {
+    if (!kickTarget) return;
+    setKickSubmitting(true);
+    setActionError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/rooms/${roomId}/participants/${kickTarget.id}/kick`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason, deleteGroupContent }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setActionError(json.error ?? "강퇴에 실패했습니다");
+        return;
+      }
+      setKickTarget(null);
+      await pollRef.current();
+    } catch {
+      setActionError("네트워크 오류가 발생했습니다");
+    } finally {
+      setKickSubmitting(false);
     }
   }
 
@@ -291,7 +327,14 @@ export function LobbyClient({
                           p.online ? "bg-green-500" : "bg-zinc-300"
                         }`}
                       />
-                      <span className="truncate">{p.nickname}</span>
+                      <span className="flex-1 truncate">{p.nickname}</span>
+                      <button
+                        type="button"
+                        onClick={() => setKickTarget(p)}
+                        className="shrink-0 text-xs text-red-500 underline hover:text-red-700"
+                      >
+                        강퇴
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -406,6 +449,15 @@ export function LobbyClient({
       <SafetyBackdrop />
       <div className="relative">{content}</div>
       <ReactionOverlay roomId={roomId} />
+      {kickTarget && (
+        <KickParticipantModal
+          nickname={kickTarget.nickname}
+          showDeleteGroupContentOption={false}
+          submitting={kickSubmitting}
+          onClose={() => setKickTarget(null)}
+          onConfirm={handleKick}
+        />
+      )}
     </div>
   );
 }

@@ -46,12 +46,15 @@ export async function GET(
 
   const { data: participant } = await admin
     .from("participants")
-    .select("id, nickname")
+    .select("id, nickname, removed_at, removed_reason")
     .eq("participant_session_id", sessionId)
     .eq("run_id", runId)
     .maybeSingle();
   if (!participant) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+  if (participant.removed_at) {
+    return NextResponse.json({ status: "KICKED", reason: participant.removed_reason ?? null });
   }
 
   const { data: settings } = await admin
@@ -70,6 +73,11 @@ export async function GET(
     .select("id, nickname, seat_number")
     .eq("run_id", runId)
     .not("seat_number", "is", null)
+    // seat_number is only assigned at game start, which is already
+    // LOBBY-only for kicks -- so no currently-seated participant can
+    // ever be removed_at. Kept for defense-in-depth consistency with
+    // every other participants read in this codebase.
+    .is("removed_at", null)
     .order("seat_number", { ascending: true });
   const nicknameById = new Map((participants ?? []).map((p) => [p.id, p.nickname]));
 

@@ -8,6 +8,7 @@ import { GameHelpOverlay, GameHelpToggleButton } from "../GameHelpOverlay";
 import { CubeProgressDashboard } from "./CubeProgressDashboard";
 import { CubeWinnerBoard } from "./CubeWinnerBoard";
 import { CubeHelpExample, CUBE_HELP_TEXT } from "./CubeHelpContent";
+import { KickParticipantModal } from "../KickParticipantModal";
 import { SafetyBackdrop } from "@/components/SafetyBackdrop";
 import type { CubeAttemptRow } from "@/components/cubeGame/CubeHistoryTable";
 import { startJitteredPolling } from "@/lib/jitteredPolling";
@@ -104,6 +105,8 @@ export function CubeLobbyClient({
   // shown, so closing it always reflects the latest participant/group
   // state (R: 중간에 참가자 들어오는 것도 확인해야 하니까).
   const [showHelp, setShowHelp] = useState(false);
+  const [kickTarget, setKickTarget] = useState<Participant | null>(null);
+  const [kickSubmitting, setKickSubmitting] = useState(false);
   const pollRef = useRef<() => Promise<void>>(async () => {});
   const pollGroupsRef = useRef<() => Promise<void>>(async () => {});
 
@@ -177,6 +180,39 @@ export function CubeLobbyClient({
     } catch {
       setActionError("네트워크 오류가 발생했습니다");
       setSubmitting(false);
+    }
+  }
+
+  async function handleKick({
+    reason,
+    deleteGroupContent,
+  }: {
+    reason: string;
+    deleteGroupContent: boolean;
+  }) {
+    if (!kickTarget) return;
+    setKickSubmitting(true);
+    setActionError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/rooms/${roomId}/participants/${kickTarget.id}/kick`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason, deleteGroupContent }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setActionError(json.error ?? "강퇴에 실패했습니다");
+        return;
+      }
+      setKickTarget(null);
+      await pollRef.current();
+    } catch {
+      setActionError("네트워크 오류가 발생했습니다");
+    } finally {
+      setKickSubmitting(false);
     }
   }
 
@@ -280,7 +316,14 @@ export function CubeLobbyClient({
                           p.online ? "bg-green-500" : "bg-zinc-300"
                         }`}
                       />
-                      <span className="truncate">{p.nickname}</span>
+                      <span className="flex-1 truncate">{p.nickname}</span>
+                      <button
+                        type="button"
+                        onClick={() => setKickTarget(p)}
+                        className="shrink-0 text-xs text-red-500 underline hover:text-red-700"
+                      >
+                        강퇴
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -345,6 +388,15 @@ export function CubeLobbyClient({
     <div className="relative min-h-screen overflow-hidden">
       <SafetyBackdrop />
       <div className="relative">{content}</div>
+      {kickTarget && (
+        <KickParticipantModal
+          nickname={kickTarget.nickname}
+          showDeleteGroupContentOption={false}
+          submitting={kickSubmitting}
+          onClose={() => setKickTarget(null)}
+          onConfirm={handleKick}
+        />
+      )}
     </div>
   );
 }

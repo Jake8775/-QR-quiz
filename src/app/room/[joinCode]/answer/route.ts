@@ -55,11 +55,11 @@ export async function POST(
   // run it's being checked against -- never trust it alone.
   const { data: participant } = await admin
     .from("participants")
-    .select("id, group_id")
+    .select("id, group_id, removed_at")
     .eq("participant_session_id", sessionId)
     .eq("run_id", run.id)
     .maybeSingle();
-  if (!participant) {
+  if (!participant || participant.removed_at) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 

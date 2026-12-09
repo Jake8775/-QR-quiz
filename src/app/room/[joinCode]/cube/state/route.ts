@@ -49,12 +49,15 @@ export async function GET(
 
   const { data: participant } = await admin
     .from("participants")
-    .select("id, nickname")
+    .select("id, nickname, removed_at, removed_reason")
     .eq("participant_session_id", sessionId)
     .eq("run_id", runId)
     .maybeSingle();
   if (!participant) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+  if (participant.removed_at) {
+    return NextResponse.json({ status: "KICKED", reason: participant.removed_reason ?? null });
   }
 
   const { data: settings } = await admin
@@ -79,7 +82,8 @@ export async function GET(
   const { data: participants } = await admin
     .from("participants")
     .select("id, nickname")
-    .eq("run_id", runId);
+    .eq("run_id", runId)
+    .is("removed_at", null);
   const nicknameById = new Map((participants ?? []).map((p) => [p.id, p.nickname]));
 
   // Scoped to the current round only -- attemptHistory is a per-round

@@ -13,6 +13,7 @@ import { MathTowerTeamWinnerBanner } from "./MathTowerTeamWinnerBanner";
 // 파란=내가 못맞춤) once ROUND_FINISHED instead of just disappearing
 // (R: 수식의탑도 블록을 라운드 종료 후 다시 보여줘야 된다).
 import { MathTowerLiveBlocks } from "@/app/admin/(protected)/rooms/[roomId]/_components/mathTower/MathTowerLiveBlocks";
+import { KickedNotice } from "../KickedNotice";
 import { startJitteredPolling } from "@/lib/jitteredPolling";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -20,7 +21,7 @@ const HEARTBEAT_JITTER_MS = 1_500;
 const POLL_INTERVAL_MS = 2_500;
 const POLL_JITTER_MS = 400;
 
-type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
+type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED" | "KICKED";
 type RoundStatus = "OPEN" | "ROUND_FINISHED" | "GAME_FINISHED";
 type Block = { operator: "+" | "-" | "*" | "/"; number: number };
 type MathTowerTeamTotal = { groupId: string; name: string; totalPoints: number; rank: number };
@@ -51,6 +52,8 @@ type MathTowerStateResponse = {
   teamTotals?: MathTowerTeamTotal[];
   finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
   finalTeamTotals?: MathTowerTeamTotal[];
+  // KICKED only.
+  reason?: string | null;
 };
 
 export function MathTowerParticipantClient({
@@ -139,6 +142,8 @@ export function MathTowerParticipantClient({
 
   if (!data) {
     content = <p className="text-sm text-zinc-400">불러오는 중...</p>;
+  } else if (data.status === "KICKED") {
+    content = <KickedNotice reason={data.reason ?? null} />;
   } else if (data.status === "LOBBY") {
     content = (
       <div className="flex w-full max-w-sm flex-col items-center gap-4">

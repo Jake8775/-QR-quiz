@@ -416,6 +416,54 @@ git push origin main
   쿨다운이 보통 1~3초 구간인 것과도 맞춰, 24명 기준 최대 전송률을 기존의
   약 1/5 이하로 줄이면서도 체감 반응성은 유지함.
 
+### 6-7. 참가자 강퇴 + 대기방 자동 숨김 (2026-12-09 추가)
+
+12/8 행사에서 참가자가 참가자 출제전(개인전)에서 문제를 작성/확정하고
+나갔다가 새 닉네임으로 재입장해 또 문제를 만든 사건이 있었음(같은
+사람이 서로 다른 두 "참가자" 신원으로 중복 출제). 조사 결과
+`joinRoomAction`(`src/app/room/[joinCode]/actions.ts`)은 닉네임이
+겹치지 않으면 쿠키/기기/세션 어떤 것도 확인하지 않고 무조건 새
+`participants` 행(+SOLO면 새 1인 `groups` 행)을 만들어서, **같은
+사람이 재입장한 것인지 서버가 구분할 방법이 구조적으로 없음**(쿠키가
+사라지면 "같은 사람"이라는 신호 자체가 없음). 완전 자동 차단은
+불가능하다고 판단해, 대신 아래 두 가지를 추가함.
+
+- **진행자 강퇴 기능** (`대기방(LOBBY)에서만`, 게임 시작 후에는 불가):
+  - 신규 API `POST /api/admin/rooms/[roomId]/participants/[participantId]/kick`
+    — `participants.removed_at`/`removed_reason`을 채우는 **소프트
+    삭제**(하드 DELETE 아님). 그 참가자가 보유한 조별 편집 락도 함께
+    정리함.
+  - 강퇴 팝업(`KickParticipantModal.tsx`)에서 **강퇴 사유는 선택
+    입력**(필수 아님) — 입력하면 강퇴된 참가자 화면에 그대로 노출됨
+    (예: "부적절한 닉네임"). 그 참가자가 **자기 조의 유일한 멤버일
+    때만** "작성한 문제도 함께 삭제" 체크박스가 나타남(그때그때
+    선택) — 다인 조의 공동 작성물은 멤버 1명 강퇴로 같이 지워지지
+    않음.
+  - 호출 지점: 일반 모드(NORMAL/TEAM/SOLO/GROUP)의 평면 참가자 목록
+    5곳(`LobbyClient.tsx` + 4개 두뇌게임 `*LobbyClient.tsx`)과, GROUP/
+    SOLO/MATH_GAME 팀전이 공유하는 `GroupModeLobbyDashboard.tsx`의 조원
+    목록 양쪽 모두에 "강퇴" 버튼 추가.
+  - 강퇴된 참가자의 화면(세션 쿠키는 그대로 살아있으므로 이미 열려
+    있던 탭이 다음 폴링에서 바로 반응함)에는 공통 `KickedNotice.tsx`
+    컴포넌트로 "강퇴되었습니다 / 사유: …" 안내가 뜨고, 이모지 전송
+    버튼은 숨겨짐. 새 닉네임으로는 재입장 가능(완전 차단이 아니므로).
+  - 참고로 "완전 자동 차단"(기기 핑거프린팅 등) 대신 "탐지+수동 조치
+    도구"로 방향을 잡은 건 사용자가 직접 선택한 범위임 — 강퇴 기능
+    자체가 12/8류 중복 출제를 발견했을 때 쓸 수 있는 수동 조치 도구.
+- **대기방 참가자 자동 숨김** (완전 삭제 아님, 표시만 숨김): LOBBY
+  화면의 참가자 목록/인원수에서, 마지막 접속(`last_seen_at`)이
+  **2분(`LOBBY_STALE_HIDE_MS`)** 이상 지난 참가자를 제외함(온라인/
+  오프라인 점의 30초 기준과는 별개의, 더 긴 임계값). DB 행은 전혀
+  건드리지 않으므로 재접속하면 다음 폴링에 바로 다시 나타남 — "나갔다"와
+  "강퇴됐다"를 구분해서, 전자는 자동으로 눈에서만 치우고 후자만 되돌릴
+  수 없는 명시적 조치로 남겨둠.
+- **DB 변경**: `supabase/migrations/00000000000020_participant_kick.sql`
+  — `participants.removed_at`/`removed_reason` 컬럼 추가, 닉네임
+  유니크 제약을 `removed_at is null` 조건의 partial unique index로
+  교체(강퇴된 사람의 옛 닉네임을 새 참가자가 재사용할 수 있게). 리더보드/
+  순위 집계용 모든 `participants` 조회에 `removed_at is null` 필터를
+  일괄 추가.
+
 ---
 
 ## 7. 출제 모드 — DB 5종, 화면상 3종
@@ -691,6 +739,8 @@ Supabase CLI가 로컬에 연결되어 있지 않은 환경에서 작업하는 �
 | `00000000000016_math_game_team_mode.sql` | 두뇌게임 3종(야구/큐브/수식완성) 팀전 지원 — `quizzes.math_game_team_mode` 컬럼 추가, GROUP/TEAM과 동일한 `groups`/PIN 플로우 재사용 |
 | `00000000000017_math_tower_mode.sql` | 네 번째 두뇌게임: 수식의탑 전용 테이블(`math_tower_settings`/`math_tower_rounds`/`math_tower_round_answers`/`math_tower_game_state`/`math_tower_answer_progress`/`math_tower_attempts`) — claim 락 테이블이 없고(락 없는 동시제출형), 정답조합을 전역 소진하는 대신 참가자/팀별로 독립 추적하는 `math_tower_answer_progress` 신규 테이블 추가 |
 | `00000000000018_room_level_team_mode_and_brain_game_templates.sql` | **방 재사용** — `quiz_runs.team_mode` 컬럼 추가(개인전/팀전을 방 생성 시점에 매번 선택, `quizzes.mode`/`math_game_team_mode`는 이제 "콘텐츠가 처음 만들어질 때의 기본값"일 뿐 더 이상 읍히지 않음), 두뇌게임 4종에 `quiz_id` 기준의 "템플릿" 테이블 8개 추가(`{game}_settings_templates`, `{game}_round_templates` 등 — 콘텐츠를 영구 보존해 같은 퀴즈로 방을 반복 생성할 수 있게 함, 기존 `run_id` 기준 테이블은 전혀 건드리지 않음) |
+| `00000000000019_cube_round_level_size.sql` | 큐브 공간지각의 `cube_size`를 방 전체 설정에서 라운드별 선택으로 전환 — `cube_settings`/`cube_settings_templates`의 `cube_size` 컬럼 제거(라운드마다 실제 그리드 크기를 그대로 들고 있어 더 이상 필요 없음) |
+| `00000000000020_participant_kick.sql` | **참가자 강퇴**(6-7 참고) — `participants.removed_at`/`removed_reason` 컬럼 추가(소프트 삭제), 닉네임 유니크 제약을 `removed_at is null` 조건의 partial unique index로 교체(강퇴된 참가자의 옛 닉네임을 새 참가자가 재사용 가능) |
 
 ---
 

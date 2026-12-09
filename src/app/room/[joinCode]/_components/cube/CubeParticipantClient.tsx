@@ -8,6 +8,7 @@ import { getAttemptBackgroundState, ATTEMPT_BACKGROUND_CLASS } from "@/lib/parti
 import { CubeAttemptBanner } from "./CubeAttemptBanner";
 import { CubeProjectionView } from "./CubeProjectionView";
 import { CubeWinnerBanner } from "./CubeWinnerBanner";
+import { KickedNotice } from "../KickedNotice";
 import { startJitteredPolling } from "@/lib/jitteredPolling";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -15,7 +16,7 @@ const HEARTBEAT_JITTER_MS = 1_500;
 const POLL_INTERVAL_MS = 2_500;
 const POLL_JITTER_MS = 400;
 
-type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED";
+type RunStatus = "LOBBY" | "QUESTION_OPEN" | "FINISHED" | "KICKED";
 type RoundStatus = "OPEN" | "CLAIMED" | "ROUND_FINISHED" | "GAME_FINISHED";
 type CubeMode = "MAX" | "MIN";
 
@@ -35,6 +36,8 @@ type CubeStateResponse = {
   attemptHistory: CubeAttemptRow[];
   revealedAnswer: number | null;
   finalStandings?: { nickname: string; totalPoints: number; rank: number }[];
+  // KICKED only.
+  reason?: string | null;
 };
 
 export function CubeParticipantClient({
@@ -138,6 +141,8 @@ export function CubeParticipantClient({
 
   if (!data) {
     content = <p className="text-sm text-zinc-400">불러오는 중...</p>;
+  } else if (data.status === "KICKED") {
+    content = <KickedNotice reason={data.reason ?? null} />;
   } else if (data.status === "LOBBY") {
     content = (
       <div className="flex w-full max-w-sm flex-col items-center gap-4">

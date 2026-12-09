@@ -6,6 +6,11 @@ import { buildCubeStandings } from "@/lib/cubeGame/scoreboard";
 import { buildCubeTeamScores } from "@/lib/cubeGame/teamScoreboard";
 
 const ONLINE_THRESHOLD_MS = 30_000;
+// LOBBY-display-only filter (see run-status/route.ts's identical
+// constant for the full rationale) -- a closed-tab participant simply
+// disappears from the lobby grid, never from the DB row, and reappears
+// on the very next poll if they reconnect.
+const LOBBY_STALE_HIDE_MS = 120_000;
 
 // Presenter poll, 1s interval (matches devils-plan/status's cadence).
 // correct_answer is unconditionally hidden until ROUND_FINISHED (R: 라운드
@@ -70,6 +75,9 @@ export async function GET(
     .from("participants")
     .select("id, nickname, last_seen_at")
     .eq("run_id", runId)
+    // Kicked participants must never resurface anywhere -- lobby list,
+    // standings.
+    .is("removed_at", null)
     .order("joined_at", { ascending: true });
 
   const now = Date.now();
@@ -79,6 +87,16 @@ export async function GET(
     online: now - new Date(p.last_seen_at).getTime() < ONLINE_THRESHOLD_MS,
   }));
   const nicknameById = new Map(participantPayload.map((p) => [p.id, p.nickname]));
+  // LOBBY-only display filter -- attemptHistory/standings below all
+  // resolve nicknames from the FULL nicknameById, only the lobby grid
+  // response itself hides a stale-but-not-removed participant.
+  const lobbyParticipantPayload = (participants ?? [])
+    .filter((p) => now - new Date(p.last_seen_at).getTime() < LOBBY_STALE_HIDE_MS)
+    .map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      online: now - new Date(p.last_seen_at).getTime() < ONLINE_THRESHOLD_MS,
+    }));
 
   const currentRoundIndex = state?.current_round_index ?? 0;
 
@@ -135,7 +153,7 @@ export async function GET(
       correctPoints: settings.correct_points,
       wrongPoints: settings.wrong_points,
     },
-    participants: participantPayload,
+    participants: run.status === "LOBBY" ? lobbyParticipantPayload : participantPayload,
     currentRoundIndex,
     roundStatus: state?.round_status ?? "OPEN",
     holderNickname: state?.holder_participant_id

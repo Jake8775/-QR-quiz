@@ -5,6 +5,7 @@ import type { QuestionDraft } from "@/lib/validation/quiz";
 import { GroupRejectModal } from "./GroupRejectModal";
 import { GroupMoveMemberModal } from "./GroupMoveMemberModal";
 import { GroupSlotEditModal } from "./GroupSlotEditModal";
+import { KickParticipantModal } from "./KickParticipantModal";
 
 type GroupSlot = {
   id: string;
@@ -87,6 +88,10 @@ export function GroupModeLobbyDashboard({
   );
   const [editTarget, setEditTarget] = useState<{ group: GroupData; slot: GroupSlot } | null>(null);
   const [errorByGroupId, setErrorByGroupId] = useState<Record<string, string>>({});
+  const [kickTarget, setKickTarget] = useState<{ member: GroupMember; group: GroupData } | null>(
+    null,
+  );
+  const [kickSubmitting, setKickSubmitting] = useState(false);
   // Only one group's PIN is ever shown at a time -- this screen is beamed
   // via projector for all participants to see, so a revealed PIN must not
   // linger once the presenter moves on to announce the next group's.
@@ -198,6 +203,40 @@ export function GroupModeLobbyDashboard({
       setErrorByGroupId((prev) => ({ ...prev, [fromGroup.id]: "네트워크 오류가 발생했습니다" }));
     } finally {
       setBusyGroupId(null);
+    }
+  }
+
+  async function handleKick({
+    reason,
+    deleteGroupContent,
+  }: {
+    reason: string;
+    deleteGroupContent: boolean;
+  }) {
+    if (!kickTarget) return;
+    const { member, group } = kickTarget;
+    setKickSubmitting(true);
+    setErrorByGroupId((prev) => ({ ...prev, [group.id]: "" }));
+    try {
+      const res = await fetch(
+        `/api/admin/rooms/${roomId}/participants/${member.id}/kick`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason, deleteGroupContent }),
+        },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setErrorByGroupId((prev) => ({ ...prev, [group.id]: json.error ?? "강퇴에 실패했습니다" }));
+        return;
+      }
+      setKickTarget(null);
+      await onChanged();
+    } catch {
+      setErrorByGroupId((prev) => ({ ...prev, [group.id]: "네트워크 오류가 발생했습니다" }));
+    } finally {
+      setKickSubmitting(false);
     }
   }
 
@@ -367,16 +406,26 @@ export function GroupModeLobbyDashboard({
                             />
                           )}
                         </span>
-                        {!hideGroupMechanics && groups.length > 1 && (
+                        <span className="flex shrink-0 items-center gap-2">
+                          {!hideGroupMechanics && groups.length > 1 && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setMoveTarget({ member: m, fromGroup: group })}
+                              className="text-xs text-zinc-400 underline hover:text-zinc-600 disabled:opacity-50"
+                            >
+                              이동
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => setMoveTarget({ member: m, fromGroup: group })}
-                            className="text-xs text-zinc-400 underline hover:text-zinc-600 disabled:opacity-50"
+                            onClick={() => setKickTarget({ member: m, group })}
+                            className="text-xs text-red-500 underline hover:text-red-700 disabled:opacity-50"
                           >
-                            이동
+                            강퇴
                           </button>
-                        )}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -481,7 +530,16 @@ export function GroupModeLobbyDashboard({
                     </button>
                   </>
                 )}
-                {group.status === "DRAFTING" && group.members.length === 0 && (
+                {/* Status-independent -- the server (groups/[groupId]/
+                    route.ts DELETE) only ever checks member count and
+                    run.status, never group.status, so a kick that leaves
+                    a CONFIRMED-but-now-0-member group (e.g. the kick
+                    route's own deleteGroupContent couldn't clean it up
+                    because it wasn't the group's last member at the time)
+                    must still be deletable here, not just DRAFTING ones
+                    (R: 12/8 사건과 같은 모양의 고아 그룹도 즉시 수동으로
+                    지울 수 있어야 한다). */}
+                {group.members.length === 0 && (
                   <button
                     type="button"
                     disabled={busy}
@@ -555,6 +613,20 @@ export function GroupModeLobbyDashboard({
           optionsCount={optionsCount}
           onClose={() => setEditTarget(null)}
           onSave={handleSaveSlotEdit}
+        />
+      )}
+
+      {kickTarget && (
+        <KickParticipantModal
+          nickname={kickTarget.member.nickname}
+          // Only offer to delete the group's authored content when this
+          // member IS the group's sole remaining member -- a multi-member
+          // group's content belongs to the group as a whole, not to any
+          // one member being removed from it.
+          showDeleteGroupContentOption={kickTarget.group.members.length === 1}
+          submitting={kickSubmitting}
+          onClose={() => setKickTarget(null)}
+          onConfirm={handleKick}
         />
       )}
     </div>

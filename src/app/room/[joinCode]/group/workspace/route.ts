@@ -41,11 +41,24 @@ export async function GET(
 
   const { data: participant } = await admin
     .from("participants")
-    .select("id, group_id")
+    .select("id, group_id, removed_at, removed_reason")
     .eq("participant_session_id", sessionId)
     .eq("run_id", run.id)
     .maybeSingle();
-  if (!participant || !participant.group_id) {
+  if (!participant) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+  // Checked before the group lookup below -- a kicked SOLO participant's
+  // sole group may have been deleted as part of the kick (see the kick
+  // route's deleteGroupContent handling), which would otherwise surface
+  // as a generic 404 instead of explaining why.
+  if (participant.removed_at) {
+    return NextResponse.json({
+      runStatus: "KICKED",
+      reason: participant.removed_reason ?? null,
+    });
+  }
+  if (!participant.group_id) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 

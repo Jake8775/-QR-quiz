@@ -39,15 +39,21 @@ export async function GET(
   }
 
   // The cookie's session id is only ever meaningful in combination with the
-  // run it's being checked against -- never trust it alone.
+  // run it's being checked against -- never trust it alone. Intentionally
+  // NOT filtered by removed_at here -- a kicked participant's row must
+  // still be found so the KICKED branch below can report why, rather than
+  // falling through to a bare 404 that looks like a network/room error.
   const { data: participant } = await admin
     .from("participants")
-    .select("id, group_id")
+    .select("id, group_id, removed_at, removed_reason")
     .eq("participant_session_id", sessionId)
     .eq("run_id", run.id)
     .maybeSingle();
   if (!participant) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+  if (participant.removed_at) {
+    return NextResponse.json({ status: "KICKED", reason: participant.removed_reason ?? null });
   }
 
   if (run.status === "LOBBY") {
@@ -201,7 +207,7 @@ async function buildLeaderboard(
   // participants/answers each only depend on runId -- safe to run
   // concurrently.
   const [{ data: participants }, { data: answers }] = await Promise.all([
-    admin.from("participants").select("id, nickname").eq("run_id", runId),
+    admin.from("participants").select("id, nickname").eq("run_id", runId).is("removed_at", null),
     admin.from("answers").select("participant_id, awarded_points").eq("run_id", runId),
   ]);
 

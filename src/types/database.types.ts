@@ -310,6 +310,8 @@ export interface Database {
           pin_attempt_count: number;
           pin_locked_until: string | null;
           seat_number: number | null;
+          removed_at: string | null;
+          removed_reason: string | null;
         };
         Insert: {
           id?: string;
@@ -323,6 +325,8 @@ export interface Database {
           pin_attempt_count?: number;
           pin_locked_until?: string | null;
           seat_number?: number | null;
+          removed_at?: string | null;
+          removed_reason?: string | null;
         };
         Update: {
           id?: string;
@@ -336,6 +340,8 @@ export interface Database {
           pin_attempt_count?: number;
           pin_locked_until?: string | null;
           seat_number?: number | null;
+          removed_at?: string | null;
+          removed_reason?: string | null;
         };
       };
       reactions: {
